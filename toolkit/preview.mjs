@@ -16,6 +16,43 @@ const instant=(v)=>{
 const koreaBusinessDay=(ms)=>new Date(ms+3*3600000).toISOString().slice(0,10);
 const dayDistance=(a,b)=>(Date.parse(b+"T00:00:00Z")-Date.parse(a+"T00:00:00Z"))/86400000;
 const label=(row)=>asText(row.name??row.id)||"이름 확인";
+// 문서에 명시된 비교 조건만 받는다. 수치 변환, 세율 적용, 지급 판단은 하지 않는다.
+const invoiceFields=[
+ ["currency","통화",(v)=>["KRW","USD","JPY","EUR"].includes(v)],
+ ["scale","표시 단위",(v)=>[1,1000,10000].includes(v)],
+ ["tax","세금 포함 여부",(v)=>["included","excluded"].includes(v)],
+ ["scope","당회/누계 범위",(v)=>["current","cumulative"].includes(v)],
+ ["round","회차",(v)=>Number.isSafeInteger(v)&&v>0&&v<=1000],
+];
+function invoiceItem(row){
+ const name=label(row),hold=(decision,checks)=>({name,decision,difference:null,...(checks?.length?{checks}:{})});
+ const validAmount=(value)=>Number.isSafeInteger(value)&&value>=0;
+ if(!validAmount(row.approved)||!validAmount(row.claimed))return hold("원자료 확인");
+ const difference=row.claimed-row.approved;
+ const compareBasis=Object.hasOwn(row,"approvedBasis")||Object.hasOwn(row,"claimedBasis");
+ if(!compareBasis){
+  // 예전 숫자 대조의 차이 표시는 유지하되, 0차이를 같은 기준으로 판단하지 않는다.
+  return difference===0?hold("비교 기준 미제공",["승인·청구 기준 확인"]):{name,decision:"차이 확인",difference};
+ }
+ const pair=[row.approvedBasis,row.claimedBasis];
+ const tags=["승인","청구"];
+ const checks=[];
+ for(const [i,basis] of pair.entries()){
+  if(!basis||typeof basis!=="object"||Array.isArray(basis)){
+   checks.push(tags[i]+" 기준 확인"); continue;
+  }
+  for(const [key,caption,valid] of invoiceFields){
+   if(!valid(basis[key]))checks.push(tags[i]+" "+caption+" 확인");
+  }
+ }
+ if(checks.length)return hold("비교 기준 미확인",checks);
+ for(const [key,caption] of invoiceFields){
+  if(pair[0][key]!==pair[1][key])checks.push(caption+" 다름");
+ }
+ if(checks.length)return hold("비교 기준 다름",checks);
+ return {name,decision:difference===0?"금액 일치 · 지급 승인 아님":"차이 확인",difference};
+}
+
 const operations={
  inventory(rows,input){
   const out={orderNeeded:[],pending:[],checkInput:[]};
@@ -75,7 +112,7 @@ const operations={
   return {daily,unknown,...(duplicateRows?{duplicateRows}:{}),...(conflictIds.size?{conflictingEventIds:conflictIds.size}:{})};
  },
  actions(rows){return {items:rows.map(r=>({task:label(r),owner:asText(r.owner)||"미정",due:date(r.due)??"미정",source:asText(r.note)||"근거 확인"})),warning:"담당·기한은 명시된 값만 사용했습니다."};},
- invoice(rows){return {items:rows.map(r=>({name:label(r),decision:ok(r.approved)&&ok(r.claimed)?r.claimed===r.approved?"일치":"차이 확인":"원자료 확인",difference:ok(r.approved)&&ok(r.claimed)?r.claimed-r.approved:null}))};},
+ invoice(rows){return {items:rows.map(invoiceItem)};},
  weekly(rows){return {summary:rows.map(r=>[label(r),asText(r.status)||"미확인",asText(r.note)||"근거 확인"].join(" · ")),decisions:rows.filter(r=>r.decision===true).map(label),next:rows.map(r=>asText(r.next)).filter(Boolean)};},
  followup(rows,meta){const today=date(meta.today);if(!today)throw Error("기준 날짜 필요");return {overdue:rows.filter(r=>r.status!=="답변 완료"&&date(r.due)&&r.due<today).sort((a,b)=>a.due.localeCompare(b.due)).map(label),undated:rows.filter(r=>r.status!=="답변 완료"&&!date(r.due)).map(label)};},
  shift(rows){return {rows:rows.map(r=>{

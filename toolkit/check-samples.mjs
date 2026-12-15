@@ -104,4 +104,36 @@ try{
  assert.deepEqual(invalid.daily,{});
  assert.equal(invalid.conflictingEventIds,1);
  console.log("매출 경계 통과 · 동일 이벤트, 부분 환불, 충돌 보류, 정수 범위");
+ const base={currency:"KRW",scale:1,tax:"excluded",scope:"current",round:3};
+ const invoiceName="가상 기성";
+ const complete={name:invoiceName,approved:1200,claimed:1200,approvedBasis:base,claimedBasis:base};
+ const invoice=edge("04-invoice",[
+  {name:invoiceName,approved:1200,claimed:1200},
+  {...complete,claimed:1160},
+  complete,
+  {...complete,approved:0,claimed:0},
+  {...complete,claimedBasis:{...base,currency:"JPY",scale:1000}},
+  {...complete,claimedBasis:{...base,tax:"included",scope:"cumulative",round:4}},
+  {...complete,claimedBasis:{currency:"KRW",round:3}},
+  {...complete,claimedBasis:null},
+  {...complete,approvedBasis:{...base,currency:"가상-비공개-문구"}},
+  {...complete,claimed:1.25},
+  {...complete,claimed:9007199254740992},
+ ]).items;
+ const item=(decision,difference,checks)=>({name:invoiceName,decision,difference,...(checks?{checks}:{})});
+ assert.deepEqual(invoice,[
+  item("비교 기준 미제공",null,["승인·청구 기준 확인"]),
+  item("차이 확인",-40),
+  item("금액 일치 · 지급 승인 아님",0),
+  item("금액 일치 · 지급 승인 아님",0),
+  item("비교 기준 다름",null,["통화 다름","표시 단위 다름"]),
+  item("비교 기준 다름",null,["세금 포함 여부 다름","당회/누계 범위 다름","회차 다름"]),
+  item("비교 기준 미확인",null,["청구 표시 단위 확인","청구 세금 포함 여부 확인","청구 당회/누계 범위 확인"]),
+  item("비교 기준 미확인",null,["청구 기준 확인"]),
+  item("비교 기준 미확인",null,["승인 통화 확인"]),
+  item("원자료 확인",null),
+  item("원자료 확인",null),
+ ]);
+ assert.ok(!JSON.stringify(invoice).includes("가상-비공개-문구"));
+ console.log("기성 경계 통과 · 금액 일치/승인 구분, 양쪽 기준 비교·누락, 원자료 확인");
 } finally{rmSync(temp,{recursive:true,force:true});}
