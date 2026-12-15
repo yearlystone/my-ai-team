@@ -2,7 +2,16 @@ import {readFile} from "node:fs/promises";
 // 로컬 입력 검토만. TODO(사람 승인 필요): 실제 연결·발송·결제·삭제·예약 및 운영 서비스 수정.
 const ok=(v)=>typeof v==="number"&&Number.isFinite(v)&&v>=0;
 const asText=(x)=>typeof x==="string"?x.trim():"";
-const date=(x)=>{const s=asText(x);return /^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s))?s:null;};
+const date=(x)=>{
+ const s=asText(x);
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;
+ const epoch=Date.parse(s+"T00:00:00.000Z");
+ return Number.isFinite(epoch)&&new Date(epoch).toISOString().slice(0,10)===s?s:null;
+};
+const instant=(v)=>{
+ const s=asText(v);
+ return date(s.slice(0,10))&&/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(s)?Date.parse(s):NaN;
+};
 const label=(row)=>asText(row.name??row.id)||"이름 확인";
 const operations={
  inventory(rows){
@@ -27,11 +36,38 @@ const operations={
  weekly(rows){return {summary:rows.map(r=>[label(r),asText(r.status)||"미확인",asText(r.note)||"근거 확인"].join(" · ")),decisions:rows.filter(r=>r.decision===true).map(label),next:rows.map(r=>asText(r.next)).filter(Boolean)};},
  followup(rows,meta){const today=date(meta.today);if(!today)throw Error("기준 날짜 필요");return {overdue:rows.filter(r=>r.status!=="답변 완료"&&date(r.due)&&r.due<today).sort((a,b)=>a.due.localeCompare(b.due)).map(label),undated:rows.filter(r=>r.status!=="답변 완료"&&!date(r.due)).map(label)};},
  shift(rows){return {rows:rows.map(r=>{
-  const a=Date.parse(r.in),b=Date.parse(r.out),m=(b-a)/60000;
+  const a=instant(r.in),b=instant(r.out),m=(b-a)/60000;
   return {name:label(r),workedMinutes:Number.isFinite(m)&&m>=0&&m<=16*60?Math.floor(m):null,warning:!r.out?"퇴근 미기록":!Number.isFinite(m)||m<0||m>16*60?"시각 확인":null};
  }),warning:"급여 계산이나 출퇴근 기록 수정을 하지 않습니다."};},
- inbox(rows){const seen=new Set();const duplicates=[];const grouped={};for(const r of rows){const title=label(r),key=title.replace(/\s+/g,"").toLowerCase();if(seen.has(key)){duplicates.push(title);continue;}seen.add(key);const area=["개인","회사","바","여행"].includes(r.area)?r.area:"분류 확인";(grouped[area]??=[]).push({title,due:date(r.due)});}return {grouped,duplicates};},
- quotes(rows){const groups=new Map();for(const r of rows){const label=(asText(r.trade)||"공종 확인")+" / "+(asText(r.unit)||"단위 확인");const g=groups.get(label)??[];if(ok(r.price))g.push(r.price);groups.set(label,g);}return {comparison:[...groups].map(([scope,v])=>({scope,quotes:v.length,min:v.length?Math.min(...v):null,max:v.length?Math.max(...v):null})),warning:"동일 단위만 비교합니다. 범위와 부가세는 사람 확인."};},
+ inbox(rows){
+  const seen=new Map(),duplicates=[],grouped={};
+  for(const r of rows){
+   const title=label(r),area=["개인","회사","바","여행"].includes(r.area)?r.area:"분류 확인",due=date(r.due);
+   const key=JSON.stringify([area,title.replace(/\s+/g,"").toLowerCase()]);
+   const prior=seen.get(key)??[];
+   if(prior.some(item=>item.due===due||!item.due||!due)){
+    const previous=prior.find(item=>item.due===due||!item.due||!due);
+    if(!previous.due&&due)previous.due=due;
+    duplicates.push(title);continue;
+   }
+   const item={title,due};
+   prior.push(item);seen.set(key,prior);
+   (grouped[area]??=[]).push(item);
+  }
+  return {grouped,duplicates};
+ },
+ quotes(rows){
+  const groups=new Map(),checkUnit=[];
+  for(const r of rows){
+   const trade=asText(r.trade)||"공종 확인",unit=asText(r.unit);
+   if(!unit){checkUnit.push(trade);continue;}
+   const scope=trade+" / "+unit,g=groups.get(scope)??[];
+   if(ok(r.price))g.push(r.price);
+   groups.set(scope,g);
+  }
+  return {comparison:[...groups].map(([scope,v])=>({scope,quotes:v.length,min:v.length?Math.min(...v):null,max:v.length?Math.max(...v):null})),
+   ...(checkUnit.length?{checkUnit}:{}),warning:"동일 단위만 비교합니다. 범위와 부가세는 사람 확인."};
+ },
  packing(rows){return {essential:rows.filter(r=>r.required===true&&r.done!==true).map(label),optional:rows.filter(r=>r.required!==true&&r.done!==true).map(label)};},
 };
 export async function run(id,defaultInput){

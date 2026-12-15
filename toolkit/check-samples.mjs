@@ -1,0 +1,45 @@
+// 로컬 가상 자료만 읽어 10개 미리보기와 경계 조건을 재검증한다.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const repo=fileURLToPath(new URL("../",import.meta.url));
+const root=join(repo,"automations");
+const dirs=readdirSync(root,{withFileTypes:true}).filter(entry=>entry.isDirectory()&&/^\d{2}-/.test(entry.name)).map(entry=>entry.name).sort();
+assert.equal(dirs.length,10);
+const temp=mkdtempSync(join(tmpdir(),"ai-team-fixtures-"));
+const networkGuard="data:text/javascript,"+encodeURIComponent("globalThis.fetch=async()=>{throw Error('검증 중 통신 금지')};");
+function run(dir,fixture){
+ const base=join(root,dir);
+ const script=join(base,"script","run.mjs");
+ const result=spawnSync(process.execPath,["--permission","--allow-fs-read="+repo,"--allow-fs-read="+temp,
+  "--import",networkGuard,script,...(fixture?[fixture]:[])],{cwd:base,encoding:"utf8",timeout:5000});
+ assert.equal(result.status,0,JSON.stringify({dir,stderr:result.stderr,error:result.error?.message}));
+ const output=JSON.parse(result.stdout);
+ assert.equal(output.status,"DRY_RUN");assert.equal(output.source,"예시");assert.equal(output.externalActions,0);
+ return output;
+}
+function edge(dir,rows){
+ const file=join(temp,dir+".json");writeFileSync(file,JSON.stringify({sample:true,rows}));
+ return run(dir,file).preview;
+}
+try{
+ for(const dir of dirs){
+  const output=run(dir);
+  assert.deepEqual(output,JSON.parse(readFileSync(join(root,dir,"samples","output","result.json"),"utf8")),dir+" 저장 결과와 달라짐");
+  console.log(dir+" · 예시 출력 일치 · 외부 작업 0");
+ }
+ const sales=edge("02-sales",[{day:"2027-02-29",amount:300,kind:"paid"},{day:"2028-02-29",amount:500,kind:"paid"}]);
+ assert.equal(sales.unknown,1);assert.equal(sales.daily["2028-02-29"].net,500);
+ const shift=edge("07-shift",[{name:"예시 A",in:"2027-01-03T19:30:00",out:"2027-01-04T02:00:00"},{name:"예시 B",in:"2027-01-03T19:30:00+09:00",out:"2027-01-04T02:00:00+09:00"}]).rows;
+ assert.equal(shift[0].warning,"시각 확인");assert.equal(shift[1].workedMinutes,390);
+ const inbox=edge("09-inbox",[{name:"예시 확인",area:"바",due:"2027-01-05"},{name:"예시 확인",area:"회사",due:"2027-01-05"},
+ {name:"예시 확인",area:"회사",due:"2027-01-06"},{name:"예시 확인",area:"회사",due:"2027-01-05"}]);
+ assert.equal(inbox.grouped.바.length,1);assert.equal(inbox.grouped.회사.length,2);assert.equal(inbox.duplicates.length,1);
+ const quotes=edge("10-quotes",[{trade:"예시 철거",price:5},{trade:"예시 철거",unit:"㎡",price:20}]);
+ assert.deepEqual(quotes.checkUnit,["예시 철거"]);assert.equal(quotes.comparison[0].min,20);
+ console.log("경계 4종 통과 · 없는 날짜/시간대 누락/동명 할 일/단위 미기재");
+} finally{rmSync(temp,{recursive:true,force:true});}
