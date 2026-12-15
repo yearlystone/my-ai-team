@@ -12,11 +12,14 @@ const dirs=readdirSync(root,{withFileTypes:true}).filter(entry=>entry.isDirector
 assert.equal(dirs.length,10);
 const temp=mkdtempSync(join(tmpdir(),"ai-team-fixtures-"));
 const networkGuard="data:text/javascript,"+encodeURIComponent("globalThis.fetch=async()=>{throw Error('검증 중 통신 금지')};");
-function run(dir,fixture){
+function invoke(dir,fixture){
  const base=join(root,dir);
  const script=join(base,"script","run.mjs");
- const result=spawnSync(process.execPath,["--permission","--allow-fs-read="+repo,"--allow-fs-read="+temp,
+ return spawnSync(process.execPath,["--permission","--allow-fs-read="+repo,"--allow-fs-read="+temp,
   "--import",networkGuard,script,...(fixture?[fixture]:[])],{cwd:base,encoding:"utf8",timeout:5000});
+}
+function run(dir,fixture){
+ const result=invoke(dir,fixture);
  assert.equal(result.status,0,JSON.stringify({dir,stderr:result.stderr,error:result.error?.message}));
  const output=JSON.parse(result.stdout);
  assert.equal(output.status,"DRY_RUN");assert.equal(output.source,"예시");assert.equal(output.externalActions,0);
@@ -32,6 +35,24 @@ try{
   assert.deepEqual(output,JSON.parse(readFileSync(join(root,dir,"samples","output","result.json"),"utf8")),dir+" 저장 결과와 달라짐");
   console.log(dir+" · 예시 출력 일치 · 외부 작업 0");
  }
+ const sample='{"sample":true,"rows":[],"unused":"'+"가".repeat(199900)+'"}';
+ const exact=sample+" ".repeat(600000-Buffer.byteLength(sample));
+ assert.equal(Buffer.byteLength(exact),600000);
+ const file=join(temp,"가상-입력.json"), dir="01-inventory";
+ writeFileSync(file,exact);run(dir,file);
+ assert.ok((exact+" ").length<600000);
+ const reject=(data,message)=>{
+  writeFileSync(file,data);
+  const result=invoke(dir,file);
+  assert.equal(result.status,1);assert.equal(result.stdout,"");
+  assert.equal(result.stderr,"미리보기 실패: "+message+"\n");
+ };
+ reject(exact+" ","로컬 JSON 파일을 600,000바이트 이하로 줄여 주세요.");
+ reject(Buffer.from([0xc3]),"UTF-8로 저장한 JSON 파일을 선택해 주세요.");
+ reject('{"가상-원문-비노출"',"JSON 형식을 확인해 주세요.");
+ writeFileSync(file,Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),Buffer.from('{"sample":true,"rows":[]}')]));run(dir,file);
+ const notFile=invoke(dir,temp);assert.equal(notFile.status,1);assert.equal(notFile.stdout,"");
+ console.log("입력 경계 통과 · 한글 600,000바이트, 초과, UTF-8, JSON, 디렉터리, BOM");
  const sales=edge("02-sales",[{day:"2027-02-29",amount:300,kind:"paid"},{day:"2028-02-29",amount:500,kind:"paid"}]);
  assert.equal(sales.unknown,1);assert.equal(sales.daily["2028-02-29"].net,500);
  const shift=edge("07-shift",[{name:"예시 A",in:"2027-01-03T19:30:00",out:"2027-01-04T02:00:00"},{name:"예시 B",in:"2027-01-03T19:30:00+09:00",out:"2027-01-04T02:00:00+09:00"}]).rows;

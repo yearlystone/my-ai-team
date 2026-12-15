@@ -1,4 +1,27 @@
-import {readFile} from "node:fs/promises";
+import {constants} from "node:fs";
+import {open} from "node:fs/promises";
+const maxInputBytes=600_000;
+class PreviewInputError extends Error {}
+const sizeError=()=>new PreviewInputError("로컬 JSON 파일을 600,000바이트 이하로 줄여 주세요.");
+async function readLocalJson(path){
+ const file=await open(path,constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+ try {
+  const info=await file.stat();
+  if(!info.isFile())throw new PreviewInputError("일반 JSON 파일 하나를 선택해 주세요.");
+  if(info.size>maxInputBytes)throw sizeError();
+  // 처음 크기가 바뀌어도 한도를 넘는지 1바이트까지만 확인한다.
+  const buffer=Buffer.alloc(maxInputBytes+1);
+  let size=0;
+  while(size<buffer.length){
+   const {bytesRead}=await file.read(buffer,size,buffer.length-size,null);
+   if(bytesRead===0)break;
+   size+=bytesRead;
+  }
+  if(size>maxInputBytes)throw sizeError();
+  try {return new TextDecoder("utf-8",{fatal:true}).decode(buffer.subarray(0,size));}
+  catch{throw new PreviewInputError("UTF-8로 저장한 JSON 파일을 선택해 주세요.");}
+ } finally {await file.close();}
+}
 // 로컬 입력 검토만. TODO(사람 승인 필요): 실제 연결·발송·결제·삭제·예약 및 운영 서비스 수정.
 const ok=(v)=>typeof v==="number"&&Number.isFinite(v)&&v>=0;
 const asText=(x)=>typeof x==="string"?x.trim():"";
@@ -83,9 +106,9 @@ function shiftPreview(rows){
 }
 function followupPreview(rows,meta){
  const today=date(meta.today);
- if(!today)throw Error("기준 날짜 필요");
+ if(!today)throw new PreviewInputError("기준 날짜 필요");
  if(Object.hasOwn(meta,"requireReplyEvidence")&&typeof meta.requireReplyEvidence!=="boolean")
-  throw Error("답변 근거 확인 설정은 true 또는 false로 써 주세요.");
+  throw new PreviewInputError("답변 근거 확인 설정은 true 또는 false로 써 주세요.");
  const waiting=[],dueToday=[],undated=[],needsReview=[];
  const provided=v=>v!=null&&(typeof v!=="string"||!!v.trim());
  for(const [i,r] of rows.entries()){
@@ -232,12 +255,10 @@ const operations={
 export async function run(id,defaultInput){
  try {
   const args=process.argv.slice(2), paths=args.filter(x=>!x.startsWith("-"));
-  if(paths.length>1||args.some(x=>x.startsWith("-")&&x!=="--dry-run")||!Object.hasOwn(operations,id))throw Error("예시 JSON 경로 하나와 --dry-run만 지원합니다.");
-  const raw=await readFile(paths[0]??defaultInput,"utf8");
-  if(raw.length>600000)throw Error("로컬 예시 JSON을 600KB 안으로 줄여 주세요.");
-  const input=JSON.parse(raw);
-  if(!input||!Array.isArray(input.rows)||input.rows.length>2500||input.rows.some(x=>!x||Array.isArray(x)||typeof x!=="object"))throw Error("rows 배열의 항목을 확인해 주세요.");
+  if(paths.length>1||args.some(x=>x.startsWith("-")&&x!=="--dry-run")||!Object.hasOwn(operations,id))throw new PreviewInputError("예시 JSON 경로 하나와 --dry-run만 지원합니다.");
+  const input=JSON.parse(await readLocalJson(paths[0]??defaultInput));
+  if(!input||!Array.isArray(input.rows)||input.rows.length>2500||input.rows.some(x=>!x||Array.isArray(x)||typeof x!=="object"))throw new PreviewInputError("rows 배열의 항목을 확인해 주세요.");
   const preview=operations[id](input.rows,input);
   console.log(JSON.stringify({status:"DRY_RUN",kind:id,source:input.sample===true?"예시":"로컬 입력",preview,externalActions:0},null,2));
- } catch(e){process.stderr.write("미리보기 실패: "+(e instanceof SyntaxError?"JSON 형식을 확인해 주세요.":e instanceof Error&&!("code" in e)?e.message:"입력 파일을 확인해 주세요.")+"\n");process.exitCode=1;}
+ } catch(e){process.stderr.write("미리보기 실패: "+(e instanceof SyntaxError?"JSON 형식을 확인해 주세요.":e instanceof PreviewInputError?e.message:"입력 파일을 확인해 주세요.")+"\n");process.exitCode=1;}
 }
