@@ -83,21 +83,27 @@ const operations={
   return {name:label(r),workedMinutes:Number.isFinite(m)&&m>=0&&m<=16*60?Math.floor(m):null,warning:!r.out?"퇴근 미기록":!Number.isFinite(m)||m<0||m>16*60?"시각 확인":null};
  }),warning:"급여 계산이나 출퇴근 기록 수정을 하지 않습니다."};},
  inbox(rows){
-  const seen=new Map(),duplicates=[],grouped={};
-  for(const r of rows){
+  const datesByKey=new Map(),grouped={},duplicates=[],ambiguousDue=[];
+  const entries=rows.map(r=>{
    const title=label(r),area=["개인","회사","바","여행"].includes(r.area)?r.area:"분류 확인",due=date(r.due);
-   const key=JSON.stringify([area,title.replace(/\s+/g,"").toLowerCase()]);
-   const prior=seen.get(key)??[];
-   if(prior.some(item=>item.due===due||!item.due||!due)){
-    const previous=prior.find(item=>item.due===due||!item.due||!due);
-    if(!previous.due&&due)previous.due=due;
-    duplicates.push(title);continue;
-   }
-   const item={title,due};
-   prior.push(item);seen.set(key,prior);
-   (grouped[area]??=[]).push(item);
+   const key=JSON.stringify([area,title.normalize("NFC").replace(/\s+/g,"").toLowerCase()]);
+   const dates=datesByKey.get(key)??new Set();
+   if(due)dates.add(due);
+   datesByKey.set(key,dates);
+   return {title,area,due,key};
+  });
+  const seen=new Map();
+  for(const {title,area,due,key} of entries){
+   const dates=datesByKey.get(key);
+   // 날짜가 하나뿐일 때만 같은 제목·분류의 기한 없는 행을 거기에 합친다.
+   const effectiveDue=due ?? (dates.size===1 ? dates.values().next().value : null);
+   const prior=seen.get(key)??new Set();
+   if(prior.has(effectiveDue)){duplicates.push(title);continue;}
+   prior.add(effectiveDue);seen.set(key,prior);
+   (grouped[area]??=[]).push({title,due:effectiveDue});
+   if(effectiveDue===null&&dates.size>1)ambiguousDue.push({title,area,candidates:[...dates].sort()});
   }
-  return {grouped,duplicates};
+  return {grouped,duplicates,...(ambiguousDue.length?{ambiguousDue}:{})};
  },
  quotes(rows){
   const groups=new Map(),checkUnit=[];

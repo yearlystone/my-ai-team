@@ -39,9 +39,36 @@ try{
  const inbox=edge("09-inbox",[{name:"예시 확인",area:"바",due:"2027-01-05"},{name:"예시 확인",area:"회사",due:"2027-01-05"},
  {name:"예시 확인",area:"회사",due:"2027-01-06"},{name:"예시 확인",area:"회사",due:"2027-01-05"}]);
  assert.equal(inbox.grouped.바.length,1);assert.equal(inbox.grouped.회사.length,2);assert.equal(inbox.duplicates.length,1);
+ const title="예시 계약서 확인";
+ const multi=[
+  {name:title,area:"회사"},
+  {name:title,area:"회사",due:"2027-01-06"},
+  {name:" 예시  계약서확인 ".normalize("NFD"),area:"회사",due:"2027-01-05"},
+  {name:title,area:"회사",due:"2027-01-06"},
+  {name:title,area:"회사",due:"2027-02-29"},
+  {name:title,area:"바",due:"2027-01-07"},
+  {name:title,area:"바"},
+  {name:"예시 별도",area:"회사"}
+ ];
+ for(const rows of [multi,[...multi].reverse()]){
+  const preview=edge("09-inbox",rows);
+  const sameTask=preview.grouped.회사.filter(r=>r.title!=="예시 별도");
+  assert.equal(sameTask.length,3);
+  assert.equal(sameTask.filter(r=>r.due===null).length,1);
+  assert.deepEqual(sameTask.map(r=>r.due).filter(Boolean).sort(),["2027-01-05","2027-01-06"]);
+  assert.deepEqual(preview.grouped.바,[{title,due:"2027-01-07"}]);
+  assert.deepEqual(preview.ambiguousDue,[{title,area:"회사",candidates:["2027-01-05","2027-01-06"]}]);
+  assert.deepEqual(preview.duplicates,[title,title,title]);
+ }
+ const undated=edge("09-inbox",[{name:"예시 KEY",area:"여행"},{name:"예시 key",area:"여행"}]);
+ assert.deepEqual(undated.grouped.여행,[{title:"예시 KEY",due:null}]);
+ assert.deepEqual(undated.duplicates,["예시 key"]);
+ assert.ok(!Object.hasOwn(undated,"ambiguousDue"));
+ assert.ok(!Object.hasOwn(inbox,"ambiguousDue")); // 두 날짜만 있고 기한 미정 행은 없다.
  const quotes=edge("10-quotes",[{trade:"예시 철거",price:5},{trade:"예시 철거",unit:"㎡",price:20}]);
  assert.deepEqual(quotes.checkUnit,["예시 철거"]);assert.equal(quotes.comparison[0].min,20);
  console.log("경계 4종 통과 · 없는 날짜/시간대 누락/동명 할 일/단위 미기재");
+ console.log("할 일 경계 통과 · 정순/역순, 기한 후보 충돌과 분류 분리, 중복과 기한 미정");
  const stock=[
   {name:"예시 탄산수",current:2,trigger:8,status:"수령 완료"},
   {name:"예시 음료",current:1,trigger:3,status:"주문 완료"},
