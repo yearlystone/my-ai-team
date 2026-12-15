@@ -81,6 +81,33 @@ function shiftPreview(rows){
  }
  return {rows:result,warning:"급여 계산이나 출퇴근 기록 수정을 하지 않습니다."};
 }
+function followupPreview(rows,meta){
+ const today=date(meta.today);
+ if(!today)throw Error("기준 날짜 필요");
+ if(Object.hasOwn(meta,"requireReplyEvidence")&&typeof meta.requireReplyEvidence!=="boolean")
+  throw Error("답변 근거 확인 설정은 true 또는 false로 써 주세요.");
+ const waiting=[],dueToday=[],undated=[],needsReview=[];
+ const provided=v=>v!=null&&(typeof v!=="string"||!!v.trim());
+ for(const [i,r] of rows.entries()){
+  const name=label(r),status=asText(r.status).normalize("NFC").replace(/\s+/g," ");
+  const reviewerChecks=[];
+  if(status==="답변 완료"){
+   const verifyRef=meta.requireReplyEvidence===true||Object.hasOwn(r,"replyRef");
+   if(!verifyRef||/^reply-[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/.test(asText(r.replyRef)))continue;
+   reviewerChecks.push("답변 완료 근거 확인");
+  }else if(provided(r.status)&&status!=="대기"){
+   reviewerChecks.push("답변 상태 확인");
+  }
+  const due=date(r.due);
+  if(due===null&&provided(r.due))reviewerChecks.push("기한 날짜 확인");
+  if(reviewerChecks.length)needsReview.push({row:i+1,name,checks:reviewerChecks});
+  if(!due)undated.push(name);
+  else if(due===today)dueToday.push(name);
+  else if(due<today)waiting.push({due,name});
+ }
+ const overdue=waiting.sort((a,b)=>a.due.localeCompare(b.due)).map(r=>r.name);
+ return {overdue,undated,...(dueToday.length?{dueToday}:{}),...(needsReview.length?{needsReview}:{})};
+}
 
 const operations={
  inventory(rows,input){
@@ -143,7 +170,7 @@ const operations={
  actions(rows){return {items:rows.map(r=>({task:label(r),owner:asText(r.owner)||"미정",due:date(r.due)??"미정",source:asText(r.note)||"근거 확인"})),warning:"담당·기한은 명시된 값만 사용했습니다."};},
  invoice(rows){return {items:rows.map(invoiceItem)};},
  weekly(rows){return {summary:rows.map(r=>[label(r),asText(r.status)||"미확인",asText(r.note)||"근거 확인"].join(" · ")),decisions:rows.filter(r=>r.decision===true).map(label),next:rows.map(r=>asText(r.next)).filter(Boolean)};},
- followup(rows,meta){const today=date(meta.today);if(!today)throw Error("기준 날짜 필요");return {overdue:rows.filter(r=>r.status!=="답변 완료"&&date(r.due)&&r.due<today).sort((a,b)=>a.due.localeCompare(b.due)).map(label),undated:rows.filter(r=>r.status!=="답변 완료"&&!date(r.due)).map(label)};},
+ followup(rows,meta){return followupPreview(rows,meta);},
  shift(rows){return shiftPreview(rows);},
  inbox(rows){
   const datesByKey=new Map(),grouped={},duplicates=[],ambiguousDue=[];

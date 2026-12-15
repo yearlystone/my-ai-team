@@ -64,6 +64,40 @@ try{
  assert.deepEqual(invalidShifts.map(r=>r.warning),["출근 미기록","퇴근 미기록","출퇴근 미기록","시각 확인","시각 확인","시각 확인","시각 확인"]);
  assert.ok(invalidShifts.every(r=>r.workedMinutes===null));
  console.log("출퇴근 경계 통과 · 시간대/자정, 미기록·잘못된 시각, 같은 직원 시간 겹침·중복, 접점·다른 ID");
+ const followRows=[
+  {name:"가상 오늘",due:" 2027-01-04 ",status:" 대기 "},
+  {name:"가상 미래",due:"   2027-01-05",status:"대기"},
+  {name:"가상 어제",due:"2027-01-03",status:"대기"},
+  {name:"가상 그제",due:" 2027-01-02",status:"대기"},
+  {name:"가상 근거 있는 완료",due:"2027-01-03",status:" 답변\t완료 ".normalize("NFD"),replyRef:" reply-fixture_1 "},
+  {name:"가상 확인 두 번",due:"2027-01-04",status:"답변 완료"},
+  {name:"가상 다른 완료 주장",due:"2027-01-04",status:"완료",replyRef:"reply-fixture_2"},
+  {name:"가상 정상 미정"},
+  {name:"가상 확인 두 번",due:"2027-02-29",status:"답변 완료",replyRef:"임의-가상-메모"},
+  {name:"가상 형식 오류",due:20270104,status:0},
+ ];
+ const followup=edge("05-followup",followRows,{today:"2027-01-04",requireReplyEvidence:true});
+ assert.deepEqual(followup,{
+  overdue:["가상 그제","가상 어제"],
+  undated:["가상 정상 미정","가상 확인 두 번","가상 형식 오류"],
+  dueToday:["가상 오늘","가상 확인 두 번","가상 다른 완료 주장"],
+  needsReview:[
+   {row:6,name:"가상 확인 두 번",checks:["답변 완료 근거 확인"]},
+   {row:7,name:"가상 다른 완료 주장",checks:["답변 상태 확인"]},
+   {row:9,name:"가상 확인 두 번",checks:["답변 완료 근거 확인","기한 날짜 확인"]},
+   {row:10,name:"가상 형식 오류",checks:["답변 상태 확인","기한 날짜 확인"]},
+  ],
+ });
+ assert.ok(!JSON.stringify(followup).match(/reply-fixture|임의-가상-메모/));
+ const legacyFollow=edge("05-followup",[
+  {name:"가상 예전 완료",due:"2027-01-03",status:" 답변  완료 "},
+  {name:"가상 선언한 근거 누락",due:"2027-01-04",status:"답변 완료",replyRef:null},
+ ],{today:"2027-01-04"});
+ assert.deepEqual(legacyFollow,{
+  overdue:[],undated:[],dueToday:["가상 선언한 근거 누락"],
+  needsReview:[{row:2,name:"가상 선언한 근거 누락",checks:["답변 완료 근거 확인"]}],
+ });
+ console.log("회신 경계 통과 · 오늘·지난 기한·형식 오류, 완료 표시와 답변 근거를 분리");
  const inbox=edge("09-inbox",[{name:"예시 확인",area:"바",due:"2027-01-05"},{name:"예시 확인",area:"회사",due:"2027-01-05"},
  {name:"예시 확인",area:"회사",due:"2027-01-06"},{name:"예시 확인",area:"회사",due:"2027-01-05"}]);
  assert.equal(inbox.grouped.바.length,1);assert.equal(inbox.grouped.회사.length,2);assert.equal(inbox.duplicates.length,1);
