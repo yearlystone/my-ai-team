@@ -55,5 +55,11 @@ try{
  assert.deepEqual(edge("01-inventory",stock,{checkedAt:null}).stockCheck,{status:"완료 미기록",checkedAt:null});
  assert.equal(edge("01-inventory",stock,{checkedAt:"2027-01-03T20:10:00"}).stockCheck.status,"완료 시각 확인");
  assert.equal(edge("01-inventory",stock,{checkedAt:"2027-01-03T20:10:00+09:00"}).stockCheck.checkedAt,"2027-01-03T11:10:00.000Z");
+ assert.equal(edge("01-inventory",stock,{checkedAt:"2027-01-04T02:10:00+09:00",businessDay:"2027-01-03"}).stockCheck.status,"해당 영업일 점검 기록");
+ assert.equal(edge("01-inventory",stock,{checkedAt:"2027-01-04T06:00:00+09:00",businessDay:"2027-01-03"}).stockCheck.status,"미래 영업일 확인");
+ assert.equal(edge("01-inventory",stock,{checkedAt:"2027-01-04T02:10:00+09:00",businessDay:"2027-01-06"}).stockCheck.status,"3영업일 이상 지남");
+ assert.equal(edge("01-inventory",stock,{checkedAt:"2027-01-04T02:10:00+09:00",businessDay:"2027-01-04"}).stockCheck.status,"이전 영업일 점검 기록");
+ assert.equal(edge("01-inventory",stock,{businessDay:"2027-01-04"}).stockCheck.status,"완료 기록을 제공하지 않음");
+ console.log("재고 영업일 경계 통과 · 심야/오전 6시/이전/3일 경과/미제공");
  console.log("재고 경계 통과 · 수령 후 새 부족/중복 행/완료 미기재/잘못된 시각/확인 시각");
 } finally{rmSync(temp,{recursive:true,force:true});}

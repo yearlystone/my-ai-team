@@ -12,6 +12,9 @@ const instant=(v)=>{
  const s=asText(v);
  return date(s.slice(0,10))&&/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(s)?Date.parse(s):NaN;
 };
+// KST(UTC+9)로 바꿨다가 오전 6시를 빼서 영업일 경계를 명시한다.
+const koreaBusinessDay=(ms)=>new Date(ms+3*3600000).toISOString().slice(0,10);
+const dayDistance=(a,b)=>(Date.parse(b+"T00:00:00Z")-Date.parse(a+"T00:00:00Z"))/86400000;
 const label=(row)=>asText(row.name??row.id)||"이름 확인";
 const operations={
  inventory(rows,input){
@@ -31,9 +34,18 @@ const operations={
   // 완료 행은 점검 자체의 증빙이다. 품목에 적힌 배송 상태를 점검 완료로 쓰지 않는다.
   if(Object.hasOwn(input,"checkedAt")){
    const timestamp=instant(input.checkedAt);
-   out.stockCheck=Number.isFinite(timestamp)
-    ? {status:"점검 기록 있음",checkedAt:new Date(timestamp).toISOString()}
-    : {status:input.checkedAt===null?"완료 미기록":"완료 시각 확인",checkedAt:null};
+   if(Number.isFinite(timestamp)){
+    const checkedAt=new Date(timestamp).toISOString(),day=koreaBusinessDay(timestamp),businessDay=date(input.businessDay);
+    if(!Object.hasOwn(input,"businessDay"))out.stockCheck={status:"점검 기록 있음",checkedAt};
+    else{
+     const days=businessDay?dayDistance(day,businessDay):null;
+     const status=days===null?"기준 영업일 확인":days<0?"미래 영업일 확인":
+      days===0?"해당 영업일 점검 기록":days>=3?"3영업일 이상 지남":"이전 영업일 점검 기록";
+     out.stockCheck={status,checkedAt,checkedBusinessDay:day,businessDay};
+    }
+   }else out.stockCheck={status:input.checkedAt===null?"완료 미기록":"완료 시각 확인",checkedAt:null};
+  } else if(Object.hasOwn(input,"businessDay")){
+   out.stockCheck={status:"완료 기록을 제공하지 않음",checkedAt:null};
   }
   return out;
  },
