@@ -178,7 +178,22 @@ try{
  assert.ok(!Object.hasOwn(undated,"ambiguousDue"));
  assert.ok(!Object.hasOwn(inbox,"ambiguousDue")); // 두 날짜만 있고 기한 미정 행은 없다.
  const quotes=edge("10-quotes",[{trade:"예시 철거",price:5},{trade:"예시 철거",unit:"㎡",price:20}]);
- assert.deepEqual(quotes.checkUnit,["예시 철거"]);assert.equal(quotes.comparison[0].min,20);
+ assert.deepEqual(quotes.checkUnit,["예시 철거"]);
+ assert.equal(quotes.comparison[0].min,null);assert.equal(quotes.comparison[0].observedPrice,20);
+ const quoteBoundary=edge("10-quotes",[
+  {trade:"가상 A / B",unit:"C",price:100},{trade:"가상 A",unit:"B / C",price:250},
+  {trade:"가상 A / B",unit:"C",price:0},{trade:"가상 확인",unit:"식",price:"미기재"},
+  {unit:"식",price:30},{trade:"가상 A / B",price:10},{trade:"가상 A / B",unit:"C",price:-20},
+ ]);
+ assert.deepEqual(quoteBoundary.comparison.map(x=>[x.trade,x.unit,x.quotes,x.min,x.max,x.observedPrice??null]),[
+  ["가상 A / B","C",2,0,100,null],["가상 A","B / C",1,null,null,250],
+ ]);
+ assert.deepEqual(quoteBoundary.review.map(x=>[x.row,...x.reasons]),[
+  [4,"단가 확인"],[5,"공종 미기재"],[6,"단위 미기재"],[7,"단가 확인"],
+ ]);
+ assert.deepEqual(quoteBoundary.checkUnit,["가상 A / B"]);
+ assert.notEqual(quoteBoundary.comparison[0].scope,quoteBoundary.comparison[1].scope);
+ console.log("견적 경계 통과 · 구분자 충돌, 한 건 보류, 0원 구분, 미기재 원본 행");
  console.log("경계 4종 통과 · 없는 날짜/시간대 누락/동명 할 일/단위 미기재");
  console.log("할 일 경계 통과 · 정순/역순, 기한 후보 충돌과 분류 분리, 중복과 기한 미정");
  const stock=[

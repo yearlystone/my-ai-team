@@ -239,16 +239,27 @@ const operations={
   return {grouped,duplicates,...(ambiguousDue.length?{ambiguousDue}:{})};
  },
  quotes(rows){
-  const groups=new Map(),checkUnit=[];
-  for(const r of rows){
-   const trade=asText(r.trade)||"공종 확인",unit=asText(r.unit);
-   if(!unit){checkUnit.push(trade);continue;}
-   const scope=trade+" / "+unit,g=groups.get(scope)??[];
-   if(ok(r.price))g.push(r.price);
-   groups.set(scope,g);
+  const groups=new Map(),checkUnit=[],review=[];
+  for(const [i,r] of rows.entries()){
+   const trade=asText(r.trade),unit=asText(r.unit);
+   if(!trade||!unit||!ok(r.price)){
+    const reasons=[...(!trade?["공종 미기재"]:[]),...(!unit?["단위 미기재"]:[]),...(!ok(r.price)?["단가 확인"]:[])];
+    if(!unit)checkUnit.push(trade||"공종 확인");
+    review.push({row:i+1,trade:trade||null,unit:unit||null,reasons});
+    continue;
+   }
+   const key=JSON.stringify([trade,unit]);
+   const g=groups.get(key)??{trade,unit,prices:[]};
+   g.prices.push(r.price);groups.set(key,g);
   }
-  return {comparison:[...groups].map(([scope,v])=>({scope,quotes:v.length,min:v.length?Math.min(...v):null,max:v.length?Math.max(...v):null})),
-   ...(checkUnit.length?{checkUnit}:{}),warning:"동일 단위만 비교합니다. 범위와 부가세는 사람 확인."};
+  return {comparison:[...groups.values()].map(({trade,unit,prices})=>{
+    const single=prices.length===1;
+    const scope=trade.includes(" / ")||unit.includes(" / ")?`공종: ${trade} · 단위: ${unit}`:trade+" / "+unit;
+    return {scope,trade,unit,quotes:prices.length,
+      min:single?null:Math.min(...prices),max:single?null:Math.max(...prices),
+      ...(single?{observedPrice:prices[0],status:"단가 1건: 범위 비교 보류"}:{status:"입력 단가 범위"})};
+   }),...(checkUnit.length?{checkUnit}:{}),...(review.length?{review}:{}),
+   warning:"공종과 단위가 각각 같은 입력만 모았습니다. 공급사 수·작업 범위·부가세는 원본 확인."};
  },
  packing(rows){return {essential:rows.filter(r=>r.required===true&&r.done!==true).map(label),optional:rows.filter(r=>r.required!==true&&r.done!==true).map(label)};},
 };
