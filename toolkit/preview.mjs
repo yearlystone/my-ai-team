@@ -50,13 +50,29 @@ const operations={
   return out;
  },
  sales(rows){
-  const groups={};let unknown=0;
-  for(const r of rows){const k=date(r.day);
-    if(!k||!ok(r.amount)||!["paid","cancelled","refund"].includes(r.kind)){unknown++;continue;}
-    const g=groups[k]??={sales:0,refunds:0,cancelled:0,net:0};
-    if(r.kind==="paid")g.sales+=r.amount;else if(r.kind==="refund")g.refunds+=r.amount;else g.cancelled++;
-    g.net=g.sales-g.refunds;
-  }return {daily:groups,unknown};
+  const daily={}, byId=new Map(), conflictIds=new Set(), anonymous=[];
+  let unknown=0,duplicateRows=0;
+  for(const r of rows){
+   const day=date(r.day),id=asText(r.eventId);
+   if(!day||!Number.isSafeInteger(r.amount)||r.amount<0||!["paid","cancelled","refund"].includes(r.kind)){
+    unknown++;if(id)conflictIds.add(id);continue;
+   }
+   const event={day,kind:r.kind,amount:r.amount};
+   if(!id){anonymous.push(event);continue;}
+   const old=byId.get(id);
+   if(!old)byId.set(id,event);
+   else if(old.day===day&&old.kind===r.kind&&old.amount===r.amount)duplicateRows++;
+   else conflictIds.add(id);
+  }
+  for(const [id,event] of byId)if(!conflictIds.has(id))anonymous.push(event);
+  for(const r of anonymous){
+   const g=daily[r.day]??={sales:0,refunds:0,cancelled:0,net:0};
+   if(r.kind==="cancelled"){g.cancelled++;continue;}
+   const field=r.kind==="paid"?"sales":"refunds";
+   if(!Number.isSafeInteger(g[field]+r.amount)){unknown++;continue;}
+   g[field]+=r.amount;g.net=g.sales-g.refunds;
+  }
+  return {daily,unknown,...(duplicateRows?{duplicateRows}:{}),...(conflictIds.size?{conflictingEventIds:conflictIds.size}:{})};
  },
  actions(rows){return {items:rows.map(r=>({task:label(r),owner:asText(r.owner)||"미정",due:date(r.due)??"미정",source:asText(r.note)||"근거 확인"})),warning:"담당·기한은 명시된 값만 사용했습니다."};},
  invoice(rows){return {items:rows.map(r=>({name:label(r),decision:ok(r.approved)&&ok(r.claimed)?r.claimed===r.approved?"일치":"차이 확인":"원자료 확인",difference:ok(r.approved)&&ok(r.claimed)?r.claimed-r.approved:null}))};},

@@ -62,4 +62,19 @@ try{
  assert.equal(edge("01-inventory",stock,{businessDay:"2027-01-04"}).stockCheck.status,"완료 기록을 제공하지 않음");
  console.log("재고 영업일 경계 통과 · 심야/오전 6시/이전/3일 경과/미제공");
  console.log("재고 경계 통과 · 수령 후 새 부족/중복 행/완료 미기재/잘못된 시각/확인 시각");
+ const day="2027-01-06", paid={day,kind:"paid",amount:12000,eventId:"가상-결제"};
+ const partial={day,kind:"refund",amount:1000,receiptId:"가상-영수증 A",eventId:"가상-환불1"};
+ const audit=edge("02-sales",[paid,paid,partial,partial,{...partial,eventId:"가상-환불2"},
+  {day,kind:"paid",amount:9000,eventId:"가상-충돌"},{day,kind:"paid",amount:1000,eventId:"가상-충돌"},
+  {day,kind:"paid",amount:1.5},{day,kind:"paid",amount:9007199254740992}]);
+ assert.equal(audit.daily[day].net,10000);
+ assert.equal(audit.daily[day].refunds,2000);
+ assert.equal(audit.duplicateRows,2);
+ assert.equal(audit.conflictingEventIds,1);
+ assert.equal(audit.unknown,2);
+ assert.ok(!JSON.stringify(audit).includes("가상-영수증"));
+ const invalid=edge("02-sales",[paid,{...paid,day:"2027-02-29"}]);
+ assert.deepEqual(invalid.daily,{});
+ assert.equal(invalid.conflictingEventIds,1);
+ console.log("매출 경계 통과 · 동일 이벤트, 부분 환불, 충돌 보류, 정수 범위");
 } finally{rmSync(temp,{recursive:true,force:true});}
