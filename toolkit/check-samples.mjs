@@ -98,6 +98,35 @@ try{
   needsReview:[{row:2,name:"가상 선언한 근거 누락",checks:["답변 완료 근거 확인"]}],
  });
  console.log("회신 경계 통과 · 오늘·지난 기한·형식 오류, 완료 표시와 답변 근거를 분리");
+ const annotation="회의에서 비슷한 말이 여러 번 나옴. ".repeat(160);
+ const duplicated="예시 같은 안건", evidence={status:"확정",ref:"decision-demo-01"};
+ const weekly=edge("06-weekly",[
+  {name:duplicated,status:"확정",decision:true,note:annotation,next:"예시 후속 1"},
+  {name:duplicated,status:"보류",decision:true,decisionEvidence:evidence,next:"예시 후속 1"},
+  {name:duplicated,decision:true,decisionEvidence:{...evidence,ref:" decision-demo-02 "}},
+  {name:"예시 구두만",status:"완료",decision:true,decisionEvidence:{...evidence,status:"논의"}},
+  {name:"예시 잘못된 근거",status:"완료",decision:true,decisionEvidence:{...evidence,ref:"가상 메모만"}},
+  {name:"예시 근거만",decisionEvidence:evidence},
+  {name:"예시 문자열 플래그",decision:"true",decisionEvidence:evidence},
+  {name:"예시 결정 아님",decision:false,note:"가상 완료 말만 있음"},
+  {name:"예시 긴 참조",decision:true,decisionEvidence:{...evidence,ref:"decision-"+"x".repeat(50)}},
+  {name:"예시 배열 근거",decision:true,decisionEvidence:[evidence]},
+ ]);
+ assert.deepEqual(weekly.decisions,[duplicated,duplicated]);
+ assert.deepEqual(weekly.decisionRows,[{row:2,name:duplicated},{row:3,name:duplicated}]);
+ assert.deepEqual(weekly.needsDecisionCheck,[
+  {row:1,name:duplicated,reason:"확정 근거 확인"},
+  {row:4,name:"예시 구두만",reason:"확정 근거 확인"},
+  {row:5,name:"예시 잘못된 근거",reason:"확정 근거 확인"},
+  {row:6,name:"예시 근거만",reason:"결정 표시 확인"},
+  {row:7,name:"예시 문자열 플래그",reason:"결정 표시 확인"},
+  {row:9,name:"예시 긴 참조",reason:"확정 근거 확인"},
+  {row:10,name:"예시 배열 근거",reason:"확정 근거 확인"},
+ ]);
+ assert.deepEqual(weekly.next,["예시 후속 1","예시 후속 1"]);
+ assert.equal(weekly.summary[0],duplicated+" · 확정 · "+annotation.trim());
+ assert.ok(!JSON.stringify(weekly).match(/decision-demo|가상 메모만/));
+ console.log("주간 보고 경계 통과 · 명시적 확정과 근거 없음, 같은 제목·긴 메모·근거 식별자 보호");
  const inbox=edge("09-inbox",[{name:"예시 확인",area:"바",due:"2027-01-05"},{name:"예시 확인",area:"회사",due:"2027-01-05"},
  {name:"예시 확인",area:"회사",due:"2027-01-06"},{name:"예시 확인",area:"회사",due:"2027-01-05"}]);
  assert.equal(inbox.grouped.바.length,1);assert.equal(inbox.grouped.회사.length,2);assert.equal(inbox.duplicates.length,1);

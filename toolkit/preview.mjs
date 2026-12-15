@@ -108,6 +108,26 @@ function followupPreview(rows,meta){
  const overdue=waiting.sort((a,b)=>a.due.localeCompare(b.due)).map(r=>r.name);
  return {overdue,undated,...(dueToday.length?{dueToday}:{}),...(needsReview.length?{needsReview}:{})};
 }
+function weeklyPreview(rows){
+ const summary=rows.map(r=>[label(r),asText(r.status)||"미확인",asText(r.note)||"근거 확인"].join(" · "));
+ const decisions=[],decisionRows=[],needsDecisionCheck=[];
+ const next=rows.map(r=>asText(r.next)).filter(Boolean);
+ // Summary notes and work statuses are not confirmation. Only explicitly declared evidence shapes are accepted.
+ for(const [index,r] of rows.entries()){
+  const row=index+1,name=label(r),explicit=Object.hasOwn(r,"decision"),proof=Object.hasOwn(r,"decisionEvidence");
+  if((!explicit||r.decision===false)&&!proof)continue;
+  if(r.decision!==true){
+   needsDecisionCheck.push({row,name,reason:"결정 표시 확인"});continue;
+  }
+  const {decisionEvidence:e}=r;
+  if(!e||typeof e!=="object"||Array.isArray(e)||e.status!=="확정"||
+     !/^decision-[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/.test(asText(e.ref))){
+   needsDecisionCheck.push({row,name,reason:"확정 근거 확인"});continue;
+  }
+  decisions.push(name);decisionRows.push({row,name});
+ }
+ return {summary,decisions,next,...(decisionRows.length?{decisionRows}:{}),...(needsDecisionCheck.length?{needsDecisionCheck}:{})};
+}
 
 const operations={
  inventory(rows,input){
@@ -169,7 +189,7 @@ const operations={
  },
  actions(rows){return {items:rows.map(r=>({task:label(r),owner:asText(r.owner)||"미정",due:date(r.due)??"미정",source:asText(r.note)||"근거 확인"})),warning:"담당·기한은 명시된 값만 사용했습니다."};},
  invoice(rows){return {items:rows.map(invoiceItem)};},
- weekly(rows){return {summary:rows.map(r=>[label(r),asText(r.status)||"미확인",asText(r.note)||"근거 확인"].join(" · ")),decisions:rows.filter(r=>r.decision===true).map(label),next:rows.map(r=>asText(r.next)).filter(Boolean)};},
+ weekly(rows){return weeklyPreview(rows);},
  followup(rows,meta){return followupPreview(rows,meta);},
  shift(rows){return shiftPreview(rows);},
  inbox(rows){
