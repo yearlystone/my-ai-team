@@ -177,6 +177,38 @@ try{
  assert.deepEqual(undated.duplicates,["예시 key"]);
  assert.ok(!Object.hasOwn(undated,"ambiguousDue"));
  assert.ok(!Object.hasOwn(inbox,"ambiguousDue")); // 두 날짜만 있고 기한 미정 행은 없다.
+ const packing=edge("08-packing",[
+  {name:"가상 중복 이름",done:false},
+  {name:"가상 필수 완료 미기재",required:true},
+  {name:"가상 필수 완료 문자열",required:true,done:"가상 입력 문자열"},
+  {name:"가상 완료 분류 미기재",done:true},
+  {name:"가상 중복 이름",required:"true",done:false},
+  {name:"가상 둘 다 미확인",required:null,done:0},
+  {name:"가상 선택 완료 미기재",required:false,done:null},
+  {name:"가상 필수 미완료",required:true,done:false},
+  {name:"가상 선택 미완료",required:false,done:false},
+  {name:"가상 확인한 필수 완료",required:true,done:true},
+  {name:"가상 확인한 선택 완료",required:false,done:true},
+ ]);
+ const packingRow=(row,name,priority,completion)=>({row,name,priority,completion});
+ assert.deepEqual(packing,{
+  essential:["가상 필수 미완료"],
+  optional:["가상 선택 미완료"],
+  importantReview:[
+   packingRow(2,"가상 필수 완료 미기재","필수","완료 여부 미확인"),
+   packingRow(3,"가상 필수 완료 문자열","필수","완료 여부 미확인"),
+  ],
+  needsReview:[
+   packingRow(1,"가상 중복 이름","필수 여부 미확인","미완료"),
+   packingRow(4,"가상 완료 분류 미기재","필수 여부 미확인","준비 완료"),
+   packingRow(5,"가상 중복 이름","필수 여부 미확인","미완료"),
+   packingRow(6,"가상 둘 다 미확인","필수 여부 미확인","완료 여부 미확인"),
+   packingRow(7,"가상 선택 완료 미기재","선택","완료 여부 미확인"),
+  ],
+ });
+ assert.ok(!JSON.stringify(packing).includes("가상 입력 문자열"));
+ assert.deepEqual(edge("08-packing",[]),{essential:[],optional:[]});
+ console.log("준비물 경계 통과 · 필수·선택과 완료 미확인 분리, 원본 행 번호, 같은 이름 유지");
  const quotes=edge("10-quotes",[{trade:"예시 철거",price:5},{trade:"예시 철거",unit:"㎡",price:20}]);
  assert.deepEqual(quotes.checkUnit,["예시 철거"]);
  assert.equal(quotes.comparison[0].min,null);assert.equal(quotes.comparison[0].observedPrice,20);

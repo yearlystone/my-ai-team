@@ -283,7 +283,20 @@ const operations={
    }),...(checkUnit.length?{checkUnit}:{}),...(review.length?{review}:{}),
    warning:"공종과 단위가 각각 같은 입력만 모았습니다. 공급사 수·작업 범위·부가세는 원본 확인."};
  },
- packing(rows){return {essential:rows.filter(r=>r.required===true&&r.done!==true).map(label),optional:rows.filter(r=>r.required!==true&&r.done!==true).map(label)};},
+ packing(rows){
+  const essential=[],optional=[],importantReview=[],needsReview=[];
+  for(const [i,r] of rows.entries()){
+   const name=label(r),knownPriority=typeof r.required==="boolean",knownCompletion=typeof r.done==="boolean";
+   if(knownPriority&&knownCompletion){
+    if(!r.done)(r.required?essential:optional).push(name);
+    continue;
+   }
+   const priority=knownPriority?(r.required?"필수":"선택"):"필수 여부 미확인";
+   const completion=knownCompletion?(r.done?"준비 완료":"미완료"):"완료 여부 미확인";
+   (r.required===true?importantReview:needsReview).push({row:i+1,name,priority,completion});
+  }
+  return {essential,optional,...(importantReview.length?{importantReview}:{}),...(needsReview.length?{needsReview}:{})};
+ },
 };
 export async function run(id,defaultInput){
  try {
