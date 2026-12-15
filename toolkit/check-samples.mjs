@@ -317,7 +317,40 @@ try{
  const invalid=edge("02-sales",[paid,{...paid,day:"2027-02-29"}]);
  assert.deepEqual(invalid.daily,{});
  assert.equal(invalid.conflictingEventIds,1);
- console.log("매출 경계 통과 · 동일 이벤트, 부분 환불, 충돌 보류, 정수 범위");
+ assert.deepEqual(invalid.review.rows,[{row:1,day},{row:2,day:null}]);
+ const nextDay="2027-01-07",unaffectedDay="2027-01-08";
+ const collision={...paid,eventId:"demo-private-event-ref",receiptId:"demo-private-receipt-ref"};
+ const provisional=edge("02-sales",[
+  {day,kind:"paid",amount:12000},
+  collision, {...collision,day:nextDay,amount:1000},
+  {day,kind:"refund",amount:1.5},
+  {day:nextDay,kind:"paid",amount:5000},
+  {day:unaffectedDay,kind:"paid",amount:6000},
+  collision,
+ ]);
+ assert.deepEqual(provisional.daily,{
+  [day]:{sales:12000,refunds:0,cancelled:0,net:12000,status:"일부 행 제외 · 합계 잠정"},
+  [nextDay]:{sales:5000,refunds:0,cancelled:0,net:5000,status:"일부 행 제외 · 합계 잠정"},
+  [unaffectedDay]:{sales:6000,refunds:0,cancelled:0,net:6000},
+ });
+ assert.deepEqual(provisional.review,{
+  status:"합계 잠정 · 원자료 확인",rows:[{row:2,day},{row:3,day:nextDay},{row:4,day},{row:7,day}],
+ });
+ assert.equal(provisional.unknown,1);
+ assert.equal(provisional.conflictingEventIds,1);
+ assert.equal(provisional.duplicateRows,1);
+ assert.ok(!JSON.stringify(provisional).match(/demo-private-event-ref|demo-private-receipt-ref/));
+ const overflow=edge("02-sales",[
+  {day,kind:"paid",amount:Number.MAX_SAFE_INTEGER},
+  {day,kind:"paid",amount:1},
+  {day:nextDay,kind:"paid",amount:-1},
+ ]);
+ assert.equal(overflow.daily[day].net,Number.MAX_SAFE_INTEGER);
+ assert.equal(overflow.daily[day].status,"일부 행 제외 · 합계 잠정");
+ assert.ok(!Object.hasOwn(overflow.daily,nextDay));
+ assert.deepEqual(overflow.review.rows,[{row:2,day},{row:3,day:nextDay}]);
+ assert.equal(overflow.unknown,2);
+ console.log("매출 경계 통과 · 동일 이벤트, 부분 환불, 충돌 보류, 정수 범위, 잠정 합계에 원본 행 표시");
  const base={currency:"KRW",scale:1,tax:"excluded",scope:"current",round:3};
  const invoiceName="가상 기성";
  const complete={name:invoiceName,approved:1200,claimed:1200,approvedBasis:base,claimedBasis:base};

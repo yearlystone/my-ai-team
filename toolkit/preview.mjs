@@ -193,14 +193,15 @@ const operations={
   return out;
  },
  sales(rows){
-  const daily={}, byId=new Map(), conflictIds=new Set(), anonymous=[];
+  const daily={}, byId=new Map(), conflictIds=new Set(), anonymous=[], heldRows=new Map();
   let unknown=0,duplicateRows=0;
-  for(const r of rows){
-   const day=date(r.day),id=asText(r.eventId);
+  for(const [i,r] of rows.entries()){
+   const row=i+1,day=date(r.day),id=asText(r.eventId);
    if(!day||!Number.isSafeInteger(r.amount)||r.amount<0||!["paid","cancelled","refund"].includes(r.kind)){
+    heldRows.set(row,day);
     unknown++;if(id)conflictIds.add(id);continue;
    }
-   const event={day,kind:r.kind,amount:r.amount};
+   const event={row,day,kind:r.kind,amount:r.amount};
    if(!id){anonymous.push(event);continue;}
    const old=byId.get(id);
    if(!old)byId.set(id,event);
@@ -208,14 +209,23 @@ const operations={
    else conflictIds.add(id);
   }
   for(const [id,event] of byId)if(!conflictIds.has(id))anonymous.push(event);
+  // 충돌한 ID의 어느 행도 합산하지 않는다. 확인 목록에는 ID 대신 행 번호와 확인 가능한 날짜만 남긴다.
+  if(conflictIds.size){
+   for(const [i,r] of rows.entries())if(conflictIds.has(asText(r.eventId)))heldRows.set(i+1,date(r.day));
+  }
   for(const r of anonymous){
    const g=daily[r.day]??={sales:0,refunds:0,cancelled:0,net:0};
    if(r.kind==="cancelled"){g.cancelled++;continue;}
    const field=r.kind==="paid"?"sales":"refunds";
-   if(!Number.isSafeInteger(g[field]+r.amount)){unknown++;continue;}
+   if(!Number.isSafeInteger(g[field]+r.amount)){heldRows.set(r.row,r.day);unknown++;continue;}
    g[field]+=r.amount;g.net=g.sales-g.refunds;
   }
-  return {daily,unknown,...(duplicateRows?{duplicateRows}:{}),...(conflictIds.size?{conflictingEventIds:conflictIds.size}:{})};
+  const reviewRows=[...heldRows].sort(([a],[b])=>a-b).map(([row,day])=>({row,day}));
+  for(const {day} of reviewRows){
+   if(day&&Object.hasOwn(daily,day))daily[day].status="일부 행 제외 · 합계 잠정";
+  }
+  return {daily,unknown,...(duplicateRows?{duplicateRows}:{}),...(conflictIds.size?{conflictingEventIds:conflictIds.size}:{}),
+   ...(reviewRows.length?{review:{status:"합계 잠정 · 원자료 확인",rows:reviewRows}}:{})};
  },
  actions(rows){
   const key=(v)=>asText(v).normalize("NFC").replace(/\s+/g," ").toLowerCase();
