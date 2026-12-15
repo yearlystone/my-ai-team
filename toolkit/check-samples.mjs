@@ -22,7 +22,7 @@ function run(dir,fixture){
  const result=invoke(dir,fixture);
  assert.equal(result.status,0,JSON.stringify({dir,stderr:result.stderr,error:result.error?.message}));
  const output=JSON.parse(result.stdout);
- assert.equal(output.status,"DRY_RUN");assert.equal(output.source,"예시");assert.equal(output.externalActions,0);
+ assert.equal(output.status,"DRY_RUN");assert.equal(output.source,fixture===undefined?"예시":"로컬 입력");assert.equal(output.externalActions,0);
  return output;
 }
 function edge(dir,rows,meta={}){
@@ -35,6 +35,16 @@ try{
   assert.deepEqual(output,JSON.parse(readFileSync(join(root,dir,"samples","output","result.json"),"utf8")),dir+" 저장 결과와 달라짐");
   console.log(dir+" · 예시 출력 일치 · 외부 작업 0");
  }
+ const packingDir="08-packing", chosen=join(temp,"직접-선택.json");
+ const shipped=join(root,packingDir,"samples","input.json");
+ const defaultPacking=run(packingDir);
+ assert.deepEqual(run(packingDir,shipped),{...defaultPacking,source:"로컬 입력"});
+ for(const sampleFlag of [true,false,undefined]){
+  const input=JSON.parse(readFileSync(shipped,"utf8"));
+  writeFileSync(chosen,JSON.stringify({...input,sample:sampleFlag}));
+  assert.deepEqual(run(packingDir,chosen),{...defaultPacking,source:"로컬 입력"});
+ }
+ console.log("입력 출처 통과 · 내장 기본 예시와 직접 지정한 파일을 구분");
  const sample='{"sample":true,"rows":[],"unused":"'+"가".repeat(199900)+'"}';
  const exact=sample+" ".repeat(600000-Buffer.byteLength(sample));
  assert.equal(Buffer.byteLength(exact),600000);

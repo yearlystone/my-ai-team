@@ -305,6 +305,6 @@ export async function run(id,defaultInput){
   const input=JSON.parse(await readLocalJson(paths[0]??defaultInput));
   if(!input||!Array.isArray(input.rows)||input.rows.length>2500||input.rows.some(x=>!x||Array.isArray(x)||typeof x!=="object"))throw new PreviewInputError("rows 배열의 항목을 확인해 주세요.");
   const preview=operations[id](input.rows,input);
-  console.log(JSON.stringify({status:"DRY_RUN",kind:id,source:input.sample===true?"예시":"로컬 입력",preview,externalActions:0},null,2));
+  console.log(JSON.stringify({status:"DRY_RUN",kind:id,source:paths.length===0?"예시":"로컬 입력",preview,externalActions:0},null,2));
  } catch(e){process.stderr.write("미리보기 실패: "+(e instanceof SyntaxError?"JSON 형식을 확인해 주세요.":e instanceof PreviewInputError?e.message:"입력 파일을 확인해 주세요.")+"\n");process.exitCode=1;}
 }
