@@ -267,12 +267,41 @@ try{
  assert.deepEqual(edge("01-inventory",stock,{checkedAt:null}).stockCheck,{status:"완료 미기록",checkedAt:null});
  assert.equal(edge("01-inventory",stock,{checkedAt:"2027-01-03T20:10:00"}).stockCheck.status,"완료 시각 확인");
  assert.equal(edge("01-inventory",stock,{checkedAt:"2027-01-03T20:10:00+09:00"}).stockCheck.checkedAt,"2027-01-03T11:10:00.000Z");
- assert.equal(edge("01-inventory",stock,{checkedAt:"2027-01-04T02:10:00+09:00",businessDay:"2027-01-03"}).stockCheck.status,"해당 영업일 점검 기록");
- assert.equal(edge("01-inventory",stock,{checkedAt:"2027-01-04T06:00:00+09:00",businessDay:"2027-01-03"}).stockCheck.status,"미래 영업일 확인");
- assert.equal(edge("01-inventory",stock,{checkedAt:"2027-01-04T02:10:00+09:00",businessDay:"2027-01-06"}).stockCheck.status,"3영업일 이상 지남");
- assert.equal(edge("01-inventory",stock,{checkedAt:"2027-01-04T02:10:00+09:00",businessDay:"2027-01-04"}).stockCheck.status,"이전 영업일 점검 기록");
- assert.equal(edge("01-inventory",stock,{businessDay:"2027-01-04"}).stockCheck.status,"완료 기록을 제공하지 않음");
- console.log("재고 영업일 경계 통과 · 심야/오전 6시/이전/3일 경과/미제공");
+ const nightCheck="2027-01-04T02:10:00+09:00";
+ const sameDay=edge("01-inventory",stock,{checkedAt:nightCheck,businessDay:"2027-01-03"});
+ assert.equal(sameDay.stockCheck.status,"해당 영업일 점검 기록");
+ assert.deepEqual(sameDay.orderNeeded,unknown.orderNeeded);
+ assert.ok(!Object.hasOwn(sameDay,"stockRecheck"));
+ const cutoff=edge("01-inventory",stock,{checkedAt:"2027-01-04T06:00:00+09:00",businessDay:"2027-01-04"});
+ assert.equal(cutoff.stockCheck.status,"해당 영업일 점검 기록");
+ assert.deepEqual(cutoff.orderNeeded,unknown.orderNeeded);
+ const withoutTarget=edge("01-inventory",stock,{checkedAt:nightCheck});
+ assert.equal(withoutTarget.stockCheck.status,"점검 기록 있음");
+ assert.deepEqual(withoutTarget.orderNeeded,unknown.orderNeeded);
+ assert.ok(!Object.hasOwn(withoutTarget,"stockRecheck"));
+ const candidates=[...stock,{name:"예시 수령 대기",current:1,trigger:2,status:"주문 완료"}];
+ for(const [input,status] of [
+  [{checkedAt:"2027-01-04T06:00:00+09:00",businessDay:"2027-01-03"},"미래 영업일 확인"],
+  [{checkedAt:nightCheck,businessDay:"2027-01-06"},"3영업일 이상 지남"],
+  [{checkedAt:nightCheck,businessDay:"2027-01-04"},"이전 영업일 점검 기록"],
+  [{checkedAt:nightCheck,businessDay:"2027-02-30"},"기준 영업일 확인"],
+  [{checkedAt:null,businessDay:"2027-01-04"},"완료 미기록"],
+  [{checkedAt:"2027-01-04T02:10:00",businessDay:"2027-01-04"},"완료 시각 확인"],
+  [{businessDay:"2027-01-04"},"완료 기록을 제공하지 않음"],
+ ]){
+  const preview=edge("01-inventory",candidates,input);
+  assert.equal(preview.stockCheck.status,status);
+  assert.deepEqual(preview.orderNeeded,[]);
+  assert.deepEqual(preview.stockRecheck,[{...unknown.orderNeeded[0],reason:"현재 재고 다시 확인"}]);
+  assert.deepEqual(preview.pending,["예시 수령 대기"]);
+  assert.deepEqual(preview.checkInput,unknown.checkInput);
+ }
+ const sufficient=edge("01-inventory",[{name:"예시 수량 충분",current:9,trigger:8}],{
+  checkedAt:nightCheck,businessDay:"2027-01-06"
+ });
+ assert.deepEqual(sufficient.orderNeeded,[]);
+ assert.ok(!Object.hasOwn(sufficient,"stockRecheck"));
+ console.log("재고 영업일 경계 통과 · 당일·기준일 없음은 기존 미리보기, 이전·미확인 재고는 재점검으로 분리");
  console.log("재고 경계 통과 · 수령 후 새 부족/중복 행/완료 미기재/잘못된 시각/확인 시각");
  const day="2027-01-06", paid={day,kind:"paid",amount:12000,eventId:"가상-결제"};
  const partial={day,kind:"refund",amount:1000,receiptId:"가상-영수증 A",eventId:"가상-환불1"};

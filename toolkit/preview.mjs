@@ -168,20 +168,27 @@ const operations={
    if(r.current<=r.trigger)out.orderNeeded.push({name,current:r.current,trigger:r.trigger});
   }
   // 완료 행은 점검 자체의 증빙이다. 품목에 적힌 배송 상태를 점검 완료로 쓰지 않는다.
+  const hasBusinessDay=Object.hasOwn(input,"businessDay");
+  let checkedForBusinessDay=false;
   if(Object.hasOwn(input,"checkedAt")){
    const timestamp=instant(input.checkedAt);
    if(Number.isFinite(timestamp)){
     const checkedAt=new Date(timestamp).toISOString(),day=koreaBusinessDay(timestamp),businessDay=date(input.businessDay);
-    if(!Object.hasOwn(input,"businessDay"))out.stockCheck={status:"점검 기록 있음",checkedAt};
+    if(!hasBusinessDay)out.stockCheck={status:"점검 기록 있음",checkedAt};
     else{
      const days=businessDay?dayDistance(day,businessDay):null;
+     checkedForBusinessDay=days===0;
      const status=days===null?"기준 영업일 확인":days<0?"미래 영업일 확인":
-      days===0?"해당 영업일 점검 기록":days>=3?"3영업일 이상 지남":"이전 영업일 점검 기록";
+      checkedForBusinessDay?"해당 영업일 점검 기록":days>=3?"3영업일 이상 지남":"이전 영업일 점검 기록";
      out.stockCheck={status,checkedAt,checkedBusinessDay:day,businessDay};
     }
    }else out.stockCheck={status:input.checkedAt===null?"완료 미기록":"완료 시각 확인",checkedAt:null};
-  } else if(Object.hasOwn(input,"businessDay")){
+  } else if(hasBusinessDay){
    out.stockCheck={status:"완료 기록을 제공하지 않음",checkedAt:null};
+  }
+  if(hasBusinessDay&&!checkedForBusinessDay&&out.orderNeeded.length){
+   out.stockRecheck=out.orderNeeded.map(item=>({...item,reason:"현재 재고 다시 확인"}));
+   out.orderNeeded=[];
   }
   return out;
  },
