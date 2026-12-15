@@ -1,0 +1,25 @@
+{
+  "status": "DRY_RUN",
+  "kind": "inbox",
+  "source": "예시",
+  "preview": {
+    "grouped": {
+      "개인": [
+        {
+          "title": "예시 택배 수령",
+          "due": "2027-01-05"
+        }
+      ],
+      "분류 확인": [
+        {
+          "title": "예시 보낼 파일",
+          "due": null
+        }
+      ]
+    },
+    "duplicates": [
+      "예시  택배 수령"
+    ]
+  },
+  "externalActions": 0
+}

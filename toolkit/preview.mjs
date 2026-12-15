@@ -1,0 +1,48 @@
+import {readFile} from "node:fs/promises";
+// 로컬 입력 검토만. TODO(사람 승인 필요): 실제 연결·발송·결제·삭제·예약 및 운영 서비스 수정.
+const ok=(v)=>typeof v==="number"&&Number.isFinite(v)&&v>=0;
+const asText=(x)=>typeof x==="string"?x.trim():"";
+const date=(x)=>{const s=asText(x);return /^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s))?s:null;};
+const label=(row)=>asText(row.name??row.id)||"이름 확인";
+const operations={
+ inventory(rows){
+  const out={orderNeeded:[],pending:[],checkInput:[]};
+  for(const r of rows){const name=label(r);
+   if(r.status==="주문 완료"){out.pending.push(name);continue;}
+   if(!ok(r.current)||!ok(r.trigger)){out.checkInput.push(name);continue;}
+   if(r.current<=r.trigger)out.orderNeeded.push({name,current:r.current,trigger:r.trigger});
+  }return out;
+ },
+ sales(rows){
+  const groups={};let unknown=0;
+  for(const r of rows){const k=date(r.day);
+    if(!k||!ok(r.amount)||!["paid","cancelled","refund"].includes(r.kind)){unknown++;continue;}
+    const g=groups[k]??={sales:0,refunds:0,cancelled:0,net:0};
+    if(r.kind==="paid")g.sales+=r.amount;else if(r.kind==="refund")g.refunds+=r.amount;else g.cancelled++;
+    g.net=g.sales-g.refunds;
+  }return {daily:groups,unknown};
+ },
+ actions(rows){return {items:rows.map(r=>({task:label(r),owner:asText(r.owner)||"미정",due:date(r.due)??"미정",source:asText(r.note)||"근거 확인"})),warning:"담당·기한은 명시된 값만 사용했습니다."};},
+ invoice(rows){return {items:rows.map(r=>({name:label(r),decision:ok(r.approved)&&ok(r.claimed)?r.claimed===r.approved?"일치":"차이 확인":"원자료 확인",difference:ok(r.approved)&&ok(r.claimed)?r.claimed-r.approved:null}))};},
+ weekly(rows){return {summary:rows.map(r=>[label(r),asText(r.status)||"미확인",asText(r.note)||"근거 확인"].join(" · ")),decisions:rows.filter(r=>r.decision===true).map(label),next:rows.map(r=>asText(r.next)).filter(Boolean)};},
+ followup(rows,meta){const today=date(meta.today);if(!today)throw Error("기준 날짜 필요");return {overdue:rows.filter(r=>r.status!=="답변 완료"&&date(r.due)&&r.due<today).sort((a,b)=>a.due.localeCompare(b.due)).map(label),undated:rows.filter(r=>r.status!=="답변 완료"&&!date(r.due)).map(label)};},
+ shift(rows){return {rows:rows.map(r=>{
+  const a=Date.parse(r.in),b=Date.parse(r.out),m=(b-a)/60000;
+  return {name:label(r),workedMinutes:Number.isFinite(m)&&m>=0&&m<=16*60?Math.floor(m):null,warning:!r.out?"퇴근 미기록":!Number.isFinite(m)||m<0||m>16*60?"시각 확인":null};
+ }),warning:"급여 계산이나 출퇴근 기록 수정을 하지 않습니다."};},
+ inbox(rows){const seen=new Set();const duplicates=[];const grouped={};for(const r of rows){const title=label(r),key=title.replace(/\s+/g,"").toLowerCase();if(seen.has(key)){duplicates.push(title);continue;}seen.add(key);const area=["개인","회사","바","여행"].includes(r.area)?r.area:"분류 확인";(grouped[area]??=[]).push({title,due:date(r.due)});}return {grouped,duplicates};},
+ quotes(rows){const groups=new Map();for(const r of rows){const label=(asText(r.trade)||"공종 확인")+" / "+(asText(r.unit)||"단위 확인");const g=groups.get(label)??[];if(ok(r.price))g.push(r.price);groups.set(label,g);}return {comparison:[...groups].map(([scope,v])=>({scope,quotes:v.length,min:v.length?Math.min(...v):null,max:v.length?Math.max(...v):null})),warning:"동일 단위만 비교합니다. 범위와 부가세는 사람 확인."};},
+ packing(rows){return {essential:rows.filter(r=>r.required===true&&r.done!==true).map(label),optional:rows.filter(r=>r.required!==true&&r.done!==true).map(label)};},
+};
+export async function run(id,defaultInput){
+ try {
+  const args=process.argv.slice(2), paths=args.filter(x=>!x.startsWith("-"));
+  if(paths.length>1||args.some(x=>x.startsWith("-")&&x!=="--dry-run")||!Object.hasOwn(operations,id))throw Error("예시 JSON 경로 하나와 --dry-run만 지원합니다.");
+  const raw=await readFile(paths[0]??defaultInput,"utf8");
+  if(raw.length>600000)throw Error("로컬 예시 JSON을 600KB 안으로 줄여 주세요.");
+  const input=JSON.parse(raw);
+  if(!input||!Array.isArray(input.rows)||input.rows.length>2500||input.rows.some(x=>!x||Array.isArray(x)||typeof x!=="object"))throw Error("rows 배열의 항목을 확인해 주세요.");
+  const preview=operations[id](input.rows,input);
+  console.log(JSON.stringify({status:"DRY_RUN",kind:id,source:input.sample===true?"예시":"로컬 입력",preview,externalActions:0},null,2));
+ } catch(e){process.stderr.write("미리보기 실패: "+(e instanceof SyntaxError?"JSON 형식을 확인해 주세요.":e instanceof Error&&!("code" in e)?e.message:"입력 파일을 확인해 주세요.")+"\n");process.exitCode=1;}
+}

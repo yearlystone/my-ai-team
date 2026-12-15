@@ -1,0 +1,21 @@
+{
+  "sample": true,
+  "today": "2027-01-04",
+  "rows": [
+    {
+      "trade": "예시 철거",
+      "unit": "m²",
+      "price": 100
+    },
+    {
+      "trade": "예시 철거",
+      "unit": "m²",
+      "price": 160
+    },
+    {
+      "trade": "예시 철거",
+      "unit": "식",
+      "price": 220
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "status": "DRY_RUN",
+  "kind": "invoice",
+  "source": "예시",
+  "preview": {
+    "items": [
+      {
+        "name": "예시 청구 A",
+        "decision": "차이 확인",
+        "difference": 100
+      },
+      {
+        "name": "예시 청구 B",
+        "decision": "원자료 확인",
+        "difference": null
+      }
+    ]
+  },
+  "externalActions": 0
+}

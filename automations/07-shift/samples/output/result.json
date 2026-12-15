@@ -1,0 +1,21 @@
+{
+  "status": "DRY_RUN",
+  "kind": "shift",
+  "source": "예시",
+  "preview": {
+    "rows": [
+      {
+        "name": "가상 직원 A",
+        "workedMinutes": 390,
+        "warning": null
+      },
+      {
+        "name": "가상 직원 B",
+        "workedMinutes": null,
+        "warning": "퇴근 미기록"
+      }
+    ],
+    "warning": "급여 계산이나 출퇴근 기록 수정을 하지 않습니다."
+  },
+  "externalActions": 0
+}

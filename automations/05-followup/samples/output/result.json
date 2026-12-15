@@ -1,0 +1,14 @@
+{
+  "status": "DRY_RUN",
+  "kind": "followup",
+  "source": "예시",
+  "preview": {
+    "overdue": [
+      "예시 증빙 회신"
+    ],
+    "undated": [
+      "예시 내부 확인"
+    ]
+  },
+  "externalActions": 0
+}

@@ -1,0 +1,21 @@
+{
+  "sample": true,
+  "today": "2027-01-04",
+  "rows": [
+    {
+      "day": "2027-01-03",
+      "amount": 12000,
+      "kind": "paid"
+    },
+    {
+      "day": "2027-01-03",
+      "amount": 7000,
+      "kind": "cancelled"
+    },
+    {
+      "day": "2027-01-03",
+      "amount": 1000,
+      "kind": "refund"
+    }
+  ]
+}

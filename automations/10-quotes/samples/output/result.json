@@ -1,0 +1,23 @@
+{
+  "status": "DRY_RUN",
+  "kind": "quotes",
+  "source": "예시",
+  "preview": {
+    "comparison": [
+      {
+        "scope": "예시 철거 / m²",
+        "quotes": 2,
+        "min": 100,
+        "max": 160
+      },
+      {
+        "scope": "예시 철거 / 식",
+        "quotes": 1,
+        "min": 220,
+        "max": 220
+      }
+    ],
+    "warning": "동일 단위만 비교합니다. 범위와 부가세는 사람 확인."
+  },
+  "externalActions": 0
+}

@@ -1,0 +1,22 @@
+{
+  "sample": true,
+  "today": "2027-01-04",
+  "rows": [
+    {
+      "name": "예시 탄산수",
+      "current": 4,
+      "trigger": 8,
+      "status": "수령 완료"
+    },
+    {
+      "name": "예시 주스",
+      "current": 1,
+      "trigger": 3,
+      "status": "주문 완료"
+    },
+    {
+      "name": "예시 얼음",
+      "trigger": 2
+    }
+  ]
+}
