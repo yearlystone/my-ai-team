@@ -22,8 +22,8 @@ function run(dir,fixture){
  assert.equal(output.status,"DRY_RUN");assert.equal(output.source,"예시");assert.equal(output.externalActions,0);
  return output;
 }
-function edge(dir,rows){
- const file=join(temp,dir+".json");writeFileSync(file,JSON.stringify({sample:true,rows}));
+function edge(dir,rows,meta={}){
+ const file=join(temp,dir+".json");writeFileSync(file,JSON.stringify({sample:true,rows,...meta}));
  return run(dir,file).preview;
 }
 try{
@@ -42,4 +42,18 @@ try{
  const quotes=edge("10-quotes",[{trade:"예시 철거",price:5},{trade:"예시 철거",unit:"㎡",price:20}]);
  assert.deepEqual(quotes.checkUnit,["예시 철거"]);assert.equal(quotes.comparison[0].min,20);
  console.log("경계 4종 통과 · 없는 날짜/시간대 누락/동명 할 일/단위 미기재");
+ const stock=[
+  {name:"예시 탄산수",current:2,trigger:8,status:"수령 완료"},
+  {name:"예시 음료",current:1,trigger:3,status:"주문 완료"},
+  {name:"예시  음료",current:1,trigger:3,status:"수령 완료"}
+ ];
+ const unknown=edge("01-inventory",stock);
+ assert.deepEqual(unknown.orderNeeded.map(r=>r.name),["예시 탄산수"]);
+ assert.deepEqual(unknown.pending,[]);
+ assert.deepEqual(unknown.checkInput,["예시 음료"]);
+ assert.ok(!Object.hasOwn(unknown,"stockCheck"));
+ assert.deepEqual(edge("01-inventory",stock,{checkedAt:null}).stockCheck,{status:"완료 미기록",checkedAt:null});
+ assert.equal(edge("01-inventory",stock,{checkedAt:"2027-01-03T20:10:00"}).stockCheck.status,"완료 시각 확인");
+ assert.equal(edge("01-inventory",stock,{checkedAt:"2027-01-03T20:10:00+09:00"}).stockCheck.checkedAt,"2027-01-03T11:10:00.000Z");
+ console.log("재고 경계 통과 · 수령 후 새 부족/중복 행/완료 미기재/잘못된 시각/확인 시각");
 } finally{rmSync(temp,{recursive:true,force:true});}

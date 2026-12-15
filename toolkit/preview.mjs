@@ -14,13 +14,28 @@ const instant=(v)=>{
 };
 const label=(row)=>asText(row.name??row.id)||"이름 확인";
 const operations={
- inventory(rows){
+ inventory(rows,input){
   const out={orderNeeded:[],pending:[],checkInput:[]};
-  for(const r of rows){const name=label(r);
+  const count=new Map();
+  const key=(r)=>asText(r.name??r.id).normalize("NFC").replace(/\s+/g," ").toLowerCase();
+  for(const r of rows){const k=key(r);count.set(k,(count.get(k)??0)+1);}
+  const reviewed=new Set();
+  for(const r of rows){const name=label(r),k=key(r);
+   if(!k||count.get(k)!==1){
+    if(!reviewed.has(k))out.checkInput.push(name); reviewed.add(k);continue;
+   }
    if(r.status==="주문 완료"){out.pending.push(name);continue;}
    if(!ok(r.current)||!ok(r.trigger)){out.checkInput.push(name);continue;}
    if(r.current<=r.trigger)out.orderNeeded.push({name,current:r.current,trigger:r.trigger});
-  }return out;
+  }
+  // 완료 행은 점검 자체의 증빙이다. 품목에 적힌 배송 상태를 점검 완료로 쓰지 않는다.
+  if(Object.hasOwn(input,"checkedAt")){
+   const timestamp=instant(input.checkedAt);
+   out.stockCheck=Number.isFinite(timestamp)
+    ? {status:"점검 기록 있음",checkedAt:new Date(timestamp).toISOString()}
+    : {status:input.checkedAt===null?"완료 미기록":"완료 시각 확인",checkedAt:null};
+  }
+  return out;
  },
  sales(rows){
   const groups={};let unknown=0;
