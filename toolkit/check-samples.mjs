@@ -302,7 +302,33 @@ try{
  assert.deepEqual(sufficient.orderNeeded,[]);
  assert.ok(!Object.hasOwn(sufficient,"stockRecheck"));
  console.log("재고 영업일 경계 통과 · 당일·기준일 없음은 기존 미리보기, 이전·미확인 재고는 재점검으로 분리");
- console.log("재고 경계 통과 · 수령 후 새 부족/중복 행/완료 미기재/잘못된 시각/확인 시각");
+ const handoffRows=[
+  {name:"예시 주문 완료 공백",current:2,trigger:8,status:" 주문  완료 "},
+  {name:"예시 주문 완료 한글 표기",current:1,trigger:3,status:"주문 완료".normalize("NFD")},
+  {name:"예시 수령 뒤 새 부족",current:1,trigger:3,status:" 수령 완료 "},
+  {name:"예시 주문 전",current:1,trigger:3,status:"주문 전"},
+  {name:"예시 상태 미입력",current:1,trigger:3},
+  {name:"예시 상태가 빈 칸",current:1,trigger:3,status:"   "},
+  {name:"예시 상태 확인",current:1,trigger:3,status:"가상 입력 주석"},
+  {name:"예시 상태 숫자",current:1,trigger:3,status:3},
+ ];
+ const handoff=edge("01-inventory",handoffRows,{checkedAt:nightCheck,businessDay:"2027-01-03"});
+ assert.deepEqual(handoff.pending,["예시 주문 완료 공백","예시 주문 완료 한글 표기"]);
+ assert.deepEqual(handoff.orderNeeded.map(item=>item.name),[
+  "예시 수령 뒤 새 부족","예시 주문 전","예시 상태 미입력","예시 상태가 빈 칸",
+ ]);
+ assert.deepEqual(handoff.checkInput,["예시 상태 확인","예시 상태 숫자"]);
+ assert.deepEqual(handoff.orderStatusReview,[
+  {row:7,name:"예시 상태 확인",reason:"주문 상태 확인"},
+  {row:8,name:"예시 상태 숫자",reason:"주문 상태 확인"},
+ ]);
+ assert.ok(!JSON.stringify(handoff).includes("가상 입력 주석"));
+ const priorHandoff=edge("01-inventory",handoffRows,{checkedAt:nightCheck,businessDay:"2027-01-04"});
+ assert.deepEqual(priorHandoff.pending,handoff.pending);
+ assert.deepEqual(priorHandoff.orderNeeded,[]);
+ assert.deepEqual(priorHandoff.stockRecheck.map(item=>item.name),handoff.orderNeeded.map(item=>item.name));
+ assert.deepEqual(priorHandoff.orderStatusReview,handoff.orderStatusReview);
+ console.log("재고 경계 통과 · 주문 완료 공백·한글 정리, 상태 미확인 입력 분리, 수령 뒤 새 부족 및 점검 기준 유지");
  const day="2027-01-06", paid={day,kind:"paid",amount:12000,eventId:"가상-결제"};
  const partial={day,kind:"refund",amount:1000,receiptId:"가상-영수증 A",eventId:"가상-환불1"};
  const audit=edge("02-sales",[paid,paid,partial,partial,{...partial,eventId:"가상-환불2"},

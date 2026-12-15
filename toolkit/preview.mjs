@@ -159,11 +159,18 @@ const operations={
   const key=(r)=>asText(r.name??r.id).normalize("NFC").replace(/\s+/g," ").toLowerCase();
   for(const r of rows){const k=key(r);count.set(k,(count.get(k)??0)+1);}
   const reviewed=new Set();
-  for(const r of rows){const name=label(r),k=key(r);
+  for(const [i,r] of rows.entries()){const name=label(r),k=key(r);
    if(!k||count.get(k)!==1){
     if(!reviewed.has(k))out.checkInput.push(name); reviewed.add(k);continue;
    }
-   if(r.status==="주문 완료"){out.pending.push(name);continue;}
+   const status=asText(r.status).normalize("NFC").replace(/\s+/g," ");
+   if(status==="주문 완료"){out.pending.push(name);continue;}
+   const hasStatus=r.status!=null&&(typeof r.status!=="string"||status!=="");
+   if(hasStatus&&!["주문 전","수령 완료"].includes(status)){
+    out.checkInput.push(name);
+    (out.orderStatusReview??=[]).push({row:i+1,name,reason:"주문 상태 확인"});
+    continue;
+   }
    if(!ok(r.current)||!ok(r.trigger)){out.checkInput.push(name);continue;}
    if(r.current<=r.trigger)out.orderNeeded.push({name,current:r.current,trigger:r.trigger});
   }
