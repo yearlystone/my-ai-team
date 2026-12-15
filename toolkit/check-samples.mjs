@@ -36,6 +36,34 @@ try{
  assert.equal(sales.unknown,1);assert.equal(sales.daily["2028-02-29"].net,500);
  const shift=edge("07-shift",[{name:"예시 A",in:"2027-01-03T19:30:00",out:"2027-01-04T02:00:00"},{name:"예시 B",in:"2027-01-03T19:30:00+09:00",out:"2027-01-04T02:00:00+09:00"}]).rows;
  assert.equal(shift[0].warning,"시각 확인");assert.equal(shift[1].workedMinutes,390);
+ const baseShift={name:"가상 동명이인",in:"2027-01-03T19:30:00+09:00",out:"2027-01-04T02:00:00+09:00"};
+ const longer={...baseShift,staffId:"demo-A"};
+ const inside={...longer,name:"가상 별칭",in:"2027-01-03T15:00:00Z",out:"2027-01-03T16:00:00Z"};
+ const insideAgain={...longer,in:"2027-01-04T01:10:00+09:00",out:"2027-01-04T01:20:00+09:00"};
+ const validShiftInputs=[
+  inside, {...baseShift,staffId:"demo-B"}, insideAgain, longer,
+  {...longer,in:"2027-01-04T02:00:00+09:00",out:"2027-01-04T03:00:00+09:00"},
+  baseShift, {...baseShift,staffId:"가상 비공개 값"},
+  {...longer,in:inside.in,out:inside.in}
+ ];
+ const conflict="같은 직원의 근무 시간 겹침";
+ const validShiftExpected=[[null,conflict],[390,null],[null,conflict],[null,conflict],[60,null],[390,null],[390,null],[0,null]];
+ for(const [input,expected] of [[validShiftInputs,validShiftExpected],[[...validShiftInputs].reverse(),[...validShiftExpected].reverse()]]){
+  const preview=edge("07-shift",input).rows;
+  assert.deepEqual(preview.map(r=>[r.workedMinutes,r.warning]),expected);
+  assert.deepEqual(preview.filter(r=>r.idWarning).map(r=>r.idWarning),["직원 ID 확인"]);
+  assert.ok(!JSON.stringify(preview).match(/demo-[AB]|가상 비공개 값/));
+ }
+ const duplicate=edge("07-shift",[longer,longer]).rows;
+ assert.equal(duplicate.length,2);assert.ok(duplicate.every(r=>r.warning===conflict&&r.workedMinutes===null));
+ const invalidShifts=edge("07-shift",[
+  {...longer,in:undefined}, {...longer,out:null}, {...longer,in:"",out:" "},
+  {...longer,in:0,out:null}, {...longer,out:"2027-01-03T17:00:00"},
+  {...longer,out:"2027-01-03T19:29:59+09:00"}, {...longer,out:"2027-01-04T11:30:01+09:00"},
+ ]).rows;
+ assert.deepEqual(invalidShifts.map(r=>r.warning),["출근 미기록","퇴근 미기록","출퇴근 미기록","시각 확인","시각 확인","시각 확인","시각 확인"]);
+ assert.ok(invalidShifts.every(r=>r.workedMinutes===null));
+ console.log("출퇴근 경계 통과 · 시간대/자정, 미기록·잘못된 시각, 같은 직원 시간 겹침·중복, 접점·다른 ID");
  const inbox=edge("09-inbox",[{name:"예시 확인",area:"바",due:"2027-01-05"},{name:"예시 확인",area:"회사",due:"2027-01-05"},
  {name:"예시 확인",area:"회사",due:"2027-01-06"},{name:"예시 확인",area:"회사",due:"2027-01-05"}]);
  assert.equal(inbox.grouped.바.length,1);assert.equal(inbox.grouped.회사.length,2);assert.equal(inbox.duplicates.length,1);

@@ -52,6 +52,35 @@ function invoiceItem(row){
  if(checks.length)return hold("비교 기준 다름",checks);
  return {name,decision:difference===0?"금액 일치 · 지급 승인 아님":"차이 확인",difference};
 }
+function shiftPreview(rows){
+ const missingTime=(v)=>v==null||(typeof v==="string"&&!v.trim());
+ const intervals=new Map();
+ const result=rows.map((r,index)=>{
+  const start=instant(r.in),end=instant(r.out),span=end-start;
+  const missingIn=missingTime(r.in),missingOut=missingTime(r.out);
+  const invalid=(!missingIn&&!Number.isFinite(start))||(!missingOut&&!Number.isFinite(end));
+  const warning=invalid?"시각 확인":missingIn&&missingOut?"출퇴근 미기록":missingIn?"출근 미기록":
+   missingOut?"퇴근 미기록":span<0||span>16*3600000?"시각 확인":null;
+  const id=typeof r.staffId==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(r.staffId)?r.staffId:null;
+  if(id&&warning===null&&span>0){
+   const items=intervals.get(id)??[];
+   items.push({start,end,index});
+   intervals.set(id,items);
+  }
+  return {name:label(r),workedMinutes:warning===null?Math.floor(span/60000):null,warning,
+   ...(Object.hasOwn(r,"staffId")&&!id?{idWarning:"직원 ID 확인"}:{})};
+ });
+ const overlap=(index)=>{result[index].workedMinutes=null;result[index].warning="같은 직원의 근무 시간 겹침";};
+ for(const items of intervals.values()){
+  items.sort((a,b)=>a.start-b.start||a.end-b.end||a.index-b.index);
+  let furthest=null;
+  for(const current of items){
+   if(furthest&&current.start<furthest.end){overlap(current.index);overlap(furthest.index);}
+   if(!furthest||current.end>furthest.end)furthest=current;
+  }
+ }
+ return {rows:result,warning:"급여 계산이나 출퇴근 기록 수정을 하지 않습니다."};
+}
 
 const operations={
  inventory(rows,input){
@@ -115,10 +144,7 @@ const operations={
  invoice(rows){return {items:rows.map(invoiceItem)};},
  weekly(rows){return {summary:rows.map(r=>[label(r),asText(r.status)||"미확인",asText(r.note)||"근거 확인"].join(" · ")),decisions:rows.filter(r=>r.decision===true).map(label),next:rows.map(r=>asText(r.next)).filter(Boolean)};},
  followup(rows,meta){const today=date(meta.today);if(!today)throw Error("기준 날짜 필요");return {overdue:rows.filter(r=>r.status!=="답변 완료"&&date(r.due)&&r.due<today).sort((a,b)=>a.due.localeCompare(b.due)).map(label),undated:rows.filter(r=>r.status!=="답변 완료"&&!date(r.due)).map(label)};},
- shift(rows){return {rows:rows.map(r=>{
-  const a=instant(r.in),b=instant(r.out),m=(b-a)/60000;
-  return {name:label(r),workedMinutes:Number.isFinite(m)&&m>=0&&m<=16*60?Math.floor(m):null,warning:!r.out?"퇴근 미기록":!Number.isFinite(m)||m<0||m>16*60?"시각 확인":null};
- }),warning:"급여 계산이나 출퇴근 기록 수정을 하지 않습니다."};},
+ shift(rows){return shiftPreview(rows);},
  inbox(rows){
   const datesByKey=new Map(),grouped={},duplicates=[],ambiguousDue=[];
   const entries=rows.map(r=>{
