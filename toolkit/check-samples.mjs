@@ -180,6 +180,22 @@ try{
  const quotes=edge("10-quotes",[{trade:"예시 철거",price:5},{trade:"예시 철거",unit:"㎡",price:20}]);
  assert.deepEqual(quotes.checkUnit,["예시 철거"]);
  assert.equal(quotes.comparison[0].min,null);assert.equal(quotes.comparison[0].observedPrice,20);
+ const checkActions=edge("03-actions",[
+  {name:"가상 도면 확인",owner:"가상 담당 A",due:"2027-01-05",note:"회의 A 2행"},
+  {name:"가상  도면 확인".normalize("NFD"),owner:"가상 담당 B",due:"2027-01-06",note:"회의 B 4행"},
+  {name:"가상 도면 확인",note:"회의 C 1행"},
+  {name:"가상 다른 조치",due:"2027-02-29"},
+  {name:"가상 제출",owner:"가상 담당 A",due:"2027-01-10"},
+  {name:"가상 제출",owner:"가상 담당 A",due:"2027-01-10"},
+  {name:"가상 보류",due:" "},
+ ]);
+ assert.equal(checkActions.items.length,7);
+ assert.deepEqual(checkActions.items.slice(0,3).map(x=>[x.owner,x.due,x.source]),[
+  ["가상 담당 A","2027-01-05","회의 A 2행"],["가상 담당 B","2027-01-06","회의 B 4행"],["미정","미정","회의 C 1행"],
+ ]);
+ assert.deepEqual(checkActions.sameTitleReview,[{task:"가상 도면 확인",sourceRows:[1,2,3],conflicts:["담당 다름","기한 다름"]}]);
+ assert.deepEqual(checkActions.invalidDueRows,[4]);
+ console.log("회의 할 일 경계 통과 · 제목 후보, 담당/기한 충돌, 원본 보존, 날짜 누락과 오류");
  const quoteBoundary=edge("10-quotes",[
   {trade:"가상 A / B",unit:"C",price:100},{trade:"가상 A",unit:"B / C",price:250},
   {trade:"가상 A / B",unit:"C",price:0},{trade:"가상 확인",unit:"식",price:"미기재"},

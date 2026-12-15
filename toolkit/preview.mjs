@@ -210,7 +210,29 @@ const operations={
   }
   return {daily,unknown,...(duplicateRows?{duplicateRows}:{}),...(conflictIds.size?{conflictingEventIds:conflictIds.size}:{})};
  },
- actions(rows){return {items:rows.map(r=>({task:label(r),owner:asText(r.owner)||"미정",due:date(r.due)??"미정",source:asText(r.note)||"근거 확인"})),warning:"담당·기한은 명시된 값만 사용했습니다."};},
+ actions(rows){
+  const key=(v)=>asText(v).normalize("NFC").replace(/\s+/g," ").toLowerCase();
+  const groups=new Map(),invalidDue=[];
+  const items=rows.map((r,index)=>{
+   const task=label(r),owner=asText(r.owner),due=date(r.due),title=key(r.name??r.id);
+   if(!due&&r.due!=null&&(typeof r.due!=="string"||r.due.trim()))invalidDue.push(index+1);
+   if(title){
+    const group=groups.get(title)??{task,rows:[],owners:new Set(),dates:new Set()};
+    group.rows.push(index+1);
+    if(key(owner)&&owner!=="미정")group.owners.add(key(owner));
+    if(due)group.dates.add(due);
+    groups.set(title,group);
+   }
+   return {task,owner:owner||"미정",due:due??"미정",source:asText(r.note)||"근거 확인"};
+  });
+  const sameTitleReview=[];
+  for(const group of groups.values()){
+   const conflicts=[...(group.owners.size>1?["담당 다름"]:[]),...(group.dates.size>1?["기한 다름"]:[])];
+   if(conflicts.length)sameTitleReview.push({task:group.task,sourceRows:group.rows,conflicts});
+  }
+  return {items,warning:"담당·기한은 명시된 값만 사용했습니다.",
+   ...(sameTitleReview.length?{sameTitleReview}:{}),...(invalidDue.length?{invalidDueRows:invalidDue}:{})};
+ },
  invoice(rows){return {items:rows.map(invoiceItem)};},
  weekly(rows){return weeklyPreview(rows);},
  followup(rows,meta){return followupPreview(rows,meta);},
