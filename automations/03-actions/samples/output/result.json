@@ -1,0 +1,23 @@
+{
+  "status": "DRY_RUN",
+  "kind": "actions",
+  "source": "예시",
+  "preview": {
+    "items": [
+      {
+        "task": "예시 도면 버전 확인",
+        "owner": "가상 담당 A",
+        "due": "2027-01-08",
+        "source": "회의 메모 예시 2행"
+      },
+      {
+        "task": "예시 승인 요청안",
+        "owner": "미정",
+        "due": "미정",
+        "source": "근거 확인"
+      }
+    ],
+    "warning": "담당·기한은 명시된 값만 사용했습니다."
+  },
+  "externalActions": 0
+}

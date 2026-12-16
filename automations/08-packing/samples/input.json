@@ -1,0 +1,21 @@
+{
+  "sample": true,
+  "today": "2027-01-04",
+  "rows": [
+    {
+      "name": "예시 신분증",
+      "required": true,
+      "done": false
+    },
+    {
+      "name": "예시 보조 케이블",
+      "required": false,
+      "done": false
+    },
+    {
+      "name": "예시 티켓",
+      "required": true,
+      "done": true
+    }
+  ]
+}

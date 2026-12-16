@@ -1,0 +1,23 @@
+{
+  "status": "DRY_RUN",
+  "kind": "weekly",
+  "source": "예시",
+  "preview": {
+    "summary": [
+      "예시 철거 · 완료 · 가상 사진 대조",
+      "예시 전기 · 보류 · 근거 확인"
+    ],
+    "decisions": [],
+    "next": [
+      "예시 설비 확인"
+    ],
+    "needsDecisionCheck": [
+      {
+        "row": 2,
+        "name": "예시 전기",
+        "reason": "확정 근거 확인"
+      }
+    ]
+  },
+  "externalActions": 0
+}

@@ -1,0 +1,14 @@
+{
+  "status": "DRY_RUN",
+  "kind": "packing",
+  "source": "예시",
+  "preview": {
+    "essential": [
+      "예시 신분증"
+    ],
+    "optional": [
+      "예시 보조 케이블"
+    ]
+  },
+  "externalActions": 0
+}

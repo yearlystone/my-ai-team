@@ -1,0 +1,17 @@
+{
+  "status": "DRY_RUN",
+  "kind": "sales",
+  "source": "예시",
+  "preview": {
+    "daily": {
+      "2027-01-03": {
+        "sales": 12000,
+        "refunds": 1000,
+        "cancelled": 1,
+        "net": 11000
+      }
+    },
+    "unknown": 0
+  },
+  "externalActions": 0
+}

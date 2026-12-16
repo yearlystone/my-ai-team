@@ -1,0 +1,15 @@
+{
+  "sample": true,
+  "today": "2027-01-04",
+  "rows": [
+    {
+      "name": "예시 청구 A",
+      "approved": 1200,
+      "claimed": 1300
+    },
+    {
+      "name": "예시 청구 B",
+      "approved": 800
+    }
+  ]
+}

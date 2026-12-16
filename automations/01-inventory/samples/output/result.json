@@ -1,0 +1,21 @@
+{
+  "status": "DRY_RUN",
+  "kind": "inventory",
+  "source": "예시",
+  "preview": {
+    "orderNeeded": [
+      {
+        "name": "예시 탄산수",
+        "current": 4,
+        "trigger": 8
+      }
+    ],
+    "pending": [
+      "예시 주스"
+    ],
+    "checkInput": [
+      "예시 얼음"
+    ]
+  },
+  "externalActions": 0
+}

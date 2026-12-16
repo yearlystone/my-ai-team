@@ -1,0 +1,30 @@
+{
+  "status": "DRY_RUN",
+  "kind": "quotes",
+  "source": "예시",
+  "preview": {
+    "comparison": [
+      {
+        "scope": "예시 철거 / m²",
+        "trade": "예시 철거",
+        "unit": "m²",
+        "quotes": 2,
+        "min": 100,
+        "max": 160,
+        "status": "입력 단가 범위"
+      },
+      {
+        "scope": "예시 철거 / 식",
+        "trade": "예시 철거",
+        "unit": "식",
+        "quotes": 1,
+        "min": null,
+        "max": null,
+        "observedPrice": 220,
+        "status": "단가 1건: 범위 비교 보류"
+      }
+    ],
+    "warning": "공종과 단위가 각각 같은 입력만 모았습니다. 공급사 수·작업 범위·부가세는 원본 확인."
+  },
+  "externalActions": 0
+}

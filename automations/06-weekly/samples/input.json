@@ -1,0 +1,17 @@
+{
+  "sample": true,
+  "today": "2027-01-04",
+  "rows": [
+    {
+      "name": "예시 철거",
+      "status": "완료",
+      "note": "가상 사진 대조",
+      "next": "예시 설비 확인"
+    },
+    {
+      "name": "예시 전기",
+      "status": "보류",
+      "decision": true
+    }
+  ]
+}
